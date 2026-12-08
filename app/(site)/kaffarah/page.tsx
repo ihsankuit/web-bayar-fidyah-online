@@ -194,7 +194,12 @@ export default async function KaffarahPage() {
     ],
   };
 
-  const cta = (topic?: string, className?: string, large = false) =>
+  const cta = (
+    topic?: string,
+    className?: string,
+    large = false,
+    label = "Ada soalan? Tanya di WhatsApp"
+  ) =>
     whatsapp ? (
       <Button
         asChild
@@ -212,7 +217,7 @@ export default async function KaffarahPage() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          <MessageCircle /> Ada soalan? Tanya di WhatsApp
+          <MessageCircle /> {label}
         </a>
       </Button>
     ) : (
@@ -311,7 +316,7 @@ export default async function KaffarahPage() {
               </p>
             </div>
 
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="mt-10 grid gap-6 md:grid-cols-2">
               {KINDS.map((k) => (
                 <Card key={k.id} className="flex h-full flex-col">
                   <CardContent className="flex flex-1 flex-col gap-4 p-6">
@@ -366,7 +371,7 @@ export default async function KaffarahPage() {
                       <Button asChild className="w-full">
                         <a href="#bayar">Bayar kaffarah ini</a>
                       </Button>
-                      {cta(k.whatsappTopic, "w-full")}
+                      {cta(k.whatsappTopic, "w-full", false, "Tanya di WhatsApp")}
                     </div>
                   </CardContent>
                 </Card>
