@@ -45,11 +45,21 @@ const nextConfig: NextConfig = {
    * when the database is unreachable, and so the old URL never renders.
    */
   async redirects() {
-    return Object.entries(BLOG_REDIRECTS).map(([from, to]) => ({
-      source: `/blog/${from}`,
-      destination: `/blog/${to}`,
-      permanent: true,
-    }));
+    return [
+      ...Object.entries(BLOG_REDIRECTS).map(([from, to]) => ({
+        source: `/blog/${from}`,
+        destination: `/blog/${to}`,
+        permanent: true,
+      })),
+      // The share image used to live at /opengraph-image (a file convention
+      // with an automatic hash). Old links and cached previews still ask for
+      // it, so send them to the current, versioned one.
+      {
+        source: "/opengraph-image",
+        destination: "/og?v=3",
+        permanent: false,
+      },
+    ];
   },
   async headers() {
     return [

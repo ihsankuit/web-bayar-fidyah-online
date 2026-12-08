@@ -5,14 +5,17 @@ import {
   RECEIPT_LOGO_PNG_BASE64,
 } from "@/lib/receipt-logo";
 
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
+const size = { width: 1200, height: 630 };
 
 /**
  * The share image shown when the site is linked in WhatsApp, Facebook, X and
  * so on. Brand blue with the Ihsanku logo, to match the site itself.
+ *
+ * A plain route rather than the opengraph-image file convention, so that its
+ * URL is the one we version: the convention appends its own hash, and link
+ * previews keep an image for weeks per URL.
  */
-export default async function OpengraphImage() {
+export async function GET() {
   const logoH = 84;
   const logoW = Math.round(logoH * RECEIPT_LOGO_ASPECT);
 
@@ -66,6 +69,7 @@ export default async function OpengraphImage() {
         />
 
         <div style={{ display: "flex", flexDirection: "column", padding: "52px 80px" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`data:image/png;base64,${RECEIPT_LOGO_PNG_BASE64}`}
             width={logoW}
@@ -112,6 +116,13 @@ export default async function OpengraphImage() {
         </div>
       </div>
     ),
-    { ...size }
+    {
+      ...size,
+      headers: {
+        // The URL carries a version (see DEFAULT_OG_IMAGE in lib/og.ts), so a
+        // changed image gets a new URL and this one can be cached for good.
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    }
   );
 }
