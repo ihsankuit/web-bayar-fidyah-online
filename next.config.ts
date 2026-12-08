@@ -30,8 +30,13 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
-    // Serve AVIF/WebP (smaller than PNG/JPEG) where the browser supports it.
-    formats: ["image/avif", "image/webp"],
+    // WebP only. AVIF is smaller but far slower to encode, and on a large
+    // phone photo it can run past the optimiser's time limit and leave a
+    // broken image.
+    formats: ["image/webp"],
+    // Uploaded photos have timestamped names and never change, so an
+    // optimised copy can be kept for a month instead of being rebuilt.
+    minimumCacheTTL: 60 * 60 * 24 * 31,
     remotePatterns: [
       host
         ? { protocol: "https", hostname: host }

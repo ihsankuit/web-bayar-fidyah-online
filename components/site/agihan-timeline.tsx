@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
-import { ChevronLeft, ChevronRight, ImageOff, MapPin } from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 
 import type { AgihanUpdate } from "@/lib/database.types";
 import { captionPreview, updateImages } from "@/lib/agihan-updates";
+import { FallbackImage } from "@/components/site/fallback-image";
 import { cn, formatDateOnly } from "@/lib/utils";
 import {
   Dialog,
@@ -22,53 +22,6 @@ import {
  * srcset candidate in both places, so opening the dialog reuses the image
  * already downloaded for the card instead of fetching a second copy.
  */
-/**
- * One photo that survives the image optimiser failing.
- *
- * Photos come straight from a phone, so they can be large enough for the
- * optimiser to time out or refuse, and then the page shows a broken image.
- * When the optimised request fails, the original file is loaded directly
- * instead (heavier, but it shows); only if that fails too is a quiet
- * placeholder drawn rather than a broken-image icon with alt text.
- */
-function UpdatePhoto({ src, alt }: { src: string; alt: string }) {
-  const [stage, setStage] = useState<"optimised" | "original" | "failed">(
-    "optimised"
-  );
-
-  if (stage === "failed") {
-    return (
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-muted-foreground">
-        <ImageOff className="h-6 w-6" aria-hidden />
-        <span className="text-xs">Gambar tidak dapat dimuatkan</span>
-      </div>
-    );
-  }
-  if (stage === "original") {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        decoding="async"
-        className="absolute inset-0 h-full w-full object-cover"
-        onError={() => setStage("failed")}
-      />
-    );
-  }
-  return (
-    <Image
-      src={src}
-      alt={alt}
-      fill
-      className="object-cover"
-      sizes="(max-width: 768px) 85vw, 400px"
-      onError={() => setStage("original")}
-    />
-  );
-}
-
 function UpdatePhotos({ item }: { item: AgihanUpdate }) {
   const images = updateImages(item).slice(0, 4);
   if (images.length === 0) return null;
@@ -84,7 +37,12 @@ function UpdatePhotos({ item }: { item: AgihanUpdate }) {
             single ? "aspect-video" : "aspect-square"
           )}
         >
-          <UpdatePhoto src={src} alt={item.title ?? "Agihan fidyah"} />
+          <FallbackImage
+            src={src}
+            alt={item.title ?? "Agihan fidyah"}
+            sizes="(max-width: 768px) 85vw, 400px"
+            className="object-cover"
+          />
         </div>
       ))}
     </div>
