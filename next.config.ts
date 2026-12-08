@@ -17,7 +17,34 @@ function supabaseHostname(): string {
 
 const host = supabaseHostname();
 
+/**
+ * Security headers sent on every response. These are the ones that cannot
+ * break the page: none restricts which scripts, styles or images load.
+ *
+ * The CSP here is deliberately partial. It blocks framing by other sites,
+ * <base> hijacking and plugins, but sets no script-src: the site runs GTM,
+ * GA4, the Meta pixel and inline JSON-LD, and a strict script policy has to be
+ * trialled in Report-Only against those first or it would silently kill
+ * tracking and checkout.
+ */
+const SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=()",
+  },
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+  },
+  { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
+];
+
 const nextConfig: NextConfig = {
+  // Do not advertise the framework in every response.
+  poweredByHeader: false,
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -70,6 +97,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
       {
         // Advertise the REST API docs to crawlers/agents per RFC 8288.
         source: "/",
