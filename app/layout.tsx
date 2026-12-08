@@ -4,6 +4,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { getSeoSettings } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
+import { DEFAULT_OG_IMAGE } from "@/lib/og";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -50,11 +51,13 @@ export async function generateMetadata(): Promise<Metadata> {
       locale: "ms_MY",
       url: SITE_URL,
       siteName: "Bayar Fidyah Online",
+      images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630 }],
     },
     twitter: {
       card: "summary_large_image",
       title: seo.title,
       description: seo.description,
+      images: [DEFAULT_OG_IMAGE],
     },
   };
 }
