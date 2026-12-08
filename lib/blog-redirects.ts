@@ -24,6 +24,10 @@ export const BLOG_REDIRECTS: Record<string, string> = {
   // already carries the optimised SEO fields, and the homepage "Panduan
   // Fidyah" section links to it by name.
   "qada-dan-fidyah-puasa": "fidyah-vs-qada",
+  // Topic: how to calculate fidyah. A 400-word article repeating the
+  // formula, the example and the multiplier that kadar-fidyah-2026 already
+  // covers in full, and nothing else on the site linked to it.
+  "cara-kira-fidyah": "kadar-fidyah-2026",
 };
 
 /** Slugs that must no longer be advertised in the sitemap or blog listing. */
