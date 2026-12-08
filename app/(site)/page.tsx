@@ -17,6 +17,7 @@ import { Footer } from "@/components/site/footer";
 import { FidyahForm } from "@/components/site/fidyah-form";
 import { Gallery } from "@/components/site/gallery";
 import { AgihanTimeline } from "@/components/site/agihan-timeline";
+import { FallbackImage } from "@/components/site/fallback-image";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -470,12 +471,14 @@ export default async function HomePage() {
                       <div className="flex aspect-[4/3] gap-0.5 bg-muted">
                         {images.map((src) => (
                           <div key={src} className="relative flex-1">
-                            <Image
+                            <FallbackImage
                               src={src}
                               alt={title}
-                              fill
                               className="object-cover"
                               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 384px"
+                              // The shipped illustrations are small files in
+                              // public/; an admin override lives in Storage.
+                              unoptimized={src.startsWith("/")}
                             />
                           </div>
                         ))}

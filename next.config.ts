@@ -30,10 +30,12 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
-    // WebP only. AVIF is smaller but far slower to encode, and on a large
-    // phone photo it can run past the optimiser's time limit and leave a
-    // broken image.
-    formats: ["image/webp"],
+    // Serve AVIF/WebP (smaller than PNG/JPEG) where the browser supports it.
+    // Do not narrow this casually: the optimiser's cache is keyed by format,
+    // so changing it discards every already-optimised copy, and if the
+    // optimiser is unavailable at that moment nothing can be regenerated and
+    // the images break.
+    formats: ["image/avif", "image/webp"],
     // Uploaded photos have timestamped names and never change, so an
     // optimised copy can be kept for a month instead of being rebuilt.
     minimumCacheTTL: 60 * 60 * 24 * 31,
