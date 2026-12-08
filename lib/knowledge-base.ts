@@ -153,9 +153,9 @@ export async function buildKnowledgeBase(): Promise<string> {
     "",
     "- **Bersetubuh pada siang Ramadan:** memerdekakan hamba; jika tidak mampu, berpuasa dua bulan berturut-turut; jika tidak mampu juga, memberi makan 60 orang miskin (mengikut susunan). Puasa hari itu tetap perlu diqada'.",
     "- **Zihar:** pilihan dan susunan yang sama, memberi makan 60 orang miskin sebagai pilihan akhir.",
-    "- **Nazar atau sumpah:** memberi makan 10 orang miskin, memberi pakaian kepada 10 orang, atau memerdekakan hamba; jika tidak mampu, berpuasa tiga hari.",
+    "- **Nazar dan sumpah (kaffarahnya sama):** memberi makan 10 orang miskin, memberi pakaian kepada 10 orang, atau memerdekakan hamba; jika tidak mampu, berpuasa tiga hari (tidak disyaratkan berturut-turut). Rujukan: Fiqh Manhaji, Jilid 2, Bab Kaffarah.",
     "- Memberi makan mesti sampai kepada bilangan orang miskin yang berlainan, bukan seorang berkali-kali.",
-    "- Kaffarah TIDAK dikira atau dibayar melalui kalkulator fidyah. Ia dibayar di halaman kaffarah (" + `${SITE_URL}/kaffarah` + "): pilih jenis dan bilangan, sahkan pengakuan, dan bayar melalui FPX, kad atau QR. Satu kaffarah = bilangan orang miskin (60 atau 10) × kadar seorang yang sama dengan kadar fidyah (anggaran, bukan kadar rasmi). Soalan boleh ditanya kepada pasukan kami melalui WhatsApp.",
+    "- Kaffarah TIDAK dikira atau dibayar melalui kalkulator fidyah. Ia dibayar di halaman kaffarah (" + `${SITE_URL}/kaffarah` + "): pilih jenis dan bilangan, sahkan pengakuan, dan bayar melalui FPX, kad atau QR. Satu kaffarah = bilangan orang miskin (60 atau 10) × kadar tetap RM4 seorang, iaitu RM240 bagi 60 orang dan RM40 bagi 10 orang (anggaran, bukan kadar rasmi, dan berasingan daripada kadar fidyah). Soalan boleh ditanya kepada pasukan kami melalui WhatsApp.",
     "- Maklumat ini bukan fatwa. Untuk kes khusus, rujuk pejabat mufti atau jabatan agama negeri."
   );
 

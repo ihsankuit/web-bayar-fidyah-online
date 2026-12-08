@@ -7,6 +7,7 @@ import {
 } from "@/lib/fidyah";
 import { getLandingContent } from "@/lib/settings";
 import {
+  KAFFARAH_RATE_SEN,
   isKaffarahCategory,
   kaffarahOrder,
   type KaffarahAck,
@@ -164,12 +165,7 @@ export function priceOrder(input: PriceInput, rateSen: number, now: Date): Price
         error: "Pecahan tahun hanya untuk kategori Lewat qada'.",
       };
     }
-    const order = kaffarahOrder(
-      input.category,
-      input.units,
-      rateSen,
-      input.kaffarahAck
-    );
+    const order = kaffarahOrder(input.category, input.units, input.kaffarahAck);
     if (!order.ok) return { ok: false, status: 400, error: order.error };
     if (
       input.expectedFidyahSen !== undefined &&
@@ -189,7 +185,11 @@ export function priceOrder(input: PriceInput, rateSen: number, now: Date): Price
     }
     return {
       ok: true,
-      calc: calculateFidyah({ days: order.persons, multiplier: 1, rateSen }),
+      calc: calculateFidyah({
+        days: order.persons,
+        multiplier: 1,
+        rateSen: KAFFARAH_RATE_SEN,
+      }),
       qada: null,
       kaffarah: order,
     };

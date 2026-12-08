@@ -3,15 +3,23 @@
  * priced. Pure, so the form, the server and the tests all use the one rule.
  *
  * Paying kaffarah here means feeding the required number of poor people, one
- * serving each, priced at the same per-serving rate the site uses for fidyah.
- * One kaffarah is therefore (number of poor people) x (rate), and a payer can
- * settle several at once (`units`).
+ * serving each. One kaffarah is (number of poor people) x KAFFARAH_RATE_SEN,
+ * and a payer can settle several at once (`units`).
  */
+
+/**
+ * Per-serving rate for kaffarah, in sen (RM4.00). Deliberately its own
+ * constant, not the fidyah rate in site settings: changing the fidyah rate in
+ * Admin must not silently reprice kaffarah, and a fixed figure keeps what the
+ * page promises, what the server charges and what the receipt records the same.
+ */
+export const KAFFARAH_RATE_SEN = 400;
 
 export type KaffarahKindId =
   | "kaffarah_jimak"
   | "kaffarah_zihar"
-  | "kaffarah_nazar";
+  | "kaffarah_nazar"
+  | "kaffarah_sumpah";
 
 export interface KaffarahKind {
   id: KaffarahKindId;
@@ -42,7 +50,13 @@ export const KAFFARAH_KINDS: KaffarahKind[] = [
   },
   {
     id: "kaffarah_nazar",
-    title: "Kaffarah nazar atau sumpah",
+    title: "Kaffarah nazar",
+    persons: 10,
+    needsEligibility: false,
+  },
+  {
+    id: "kaffarah_sumpah",
+    title: "Kaffarah sumpah",
     persons: 10,
     needsEligibility: false,
   },
@@ -83,7 +97,6 @@ export type KaffarahOrder =
 export function kaffarahOrder(
   categoryId: string,
   units: number | undefined,
-  rateSen: number,
   ack: Partial<KaffarahAck> | undefined
 ): KaffarahOrder {
   const kind = getKaffarahKind(categoryId);
@@ -127,5 +140,5 @@ export function kaffarahOrder(
   notes.push(
     "Pengakuan kaffarah: mewakilkan pertubuhan membeli dan mengagihkan makanan kepada orang miskin bagi pihak pembayar."
   );
-  return { ok: true, kind, units, persons, totalSen: persons * rateSen, notes };
+  return { ok: true, kind, units, persons, totalSen: persons * KAFFARAH_RATE_SEN, notes };
 }
