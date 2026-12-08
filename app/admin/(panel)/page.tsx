@@ -27,19 +27,38 @@ import { createClient } from "@/lib/supabase/server";
 import type { Donation } from "@/lib/database.types";
 import { formatMYR, formatDate } from "@/lib/utils";
 import { getCategory } from "@/lib/fidyah";
+import { DateRangePicker } from "@/components/admin/date-range-picker";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { PaymentsChart } from "@/components/admin/payments-chart";
 import {
-  buildMonthlySeries,
+  RANGE_PRESETS,
   buildBreakdown,
+  buildRangeSeries,
   buildSourceBreakdown,
+  donationWhen,
+  inWindow,
   momChange,
+  resolveRange,
+  sumPaid,
+  summariseUpsell,
+  upsellAmount,
   type BreakdownItem,
 } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
+/** Malaysian calendar date (YYYY-MM-DD) of an instant, for the date inputs. */
+function mytIsoDay(d: Date): string {
+  return new Date(d.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string; from?: string; to?: string }>;
+}) {
+  const query = await searchParams;
   const supabase = await createClient();
 
   const [{ data: donations }, { count: postCount }] = await Promise.all([
@@ -50,15 +69,31 @@ export default async function DashboardPage() {
     supabase.from("blog_posts").select("*", { count: "exact", head: true }),
   ]);
 
-  const rows = (donations as Donation[]) ?? [];
-  const paid = rows.filter((d) => d.status === "paid");
-  const pending = rows.filter((d) => d.status === "pending");
-  const totalPaidSen = paid.reduce((sum, d) => sum + d.amount_sen, 0);
-  const uniquePayers = new Set(paid.map((d) => d.payer_email)).size;
-  const monthlySeries = buildMonthlySeries(rows, 6);
-  const thisMonth = monthlySeries[monthlySeries.length - 1]?.total ?? 0;
-  const lastMonth = monthlySeries[monthlySeries.length - 2]?.total ?? 0;
-  const mom = momChange(thisMonth, lastMonth);
+  const allRows = (donations as Donation[]) ?? [];
+  const now = new Date();
+
+  const earliestPaid = allRows
+    .filter((d) => d.status === "paid")
+    .reduce<Date | null>((min, d) => {
+      const when = donationWhen(d);
+      return !min || when < min ? when : min;
+    }, null);
+  const range = resolveRange(query, now, earliestPaid);
+
+  // Everything below describes the chosen window. Paid money is placed by when
+  // it was paid; anything unpaid by when it was made.
+  const rows = allRows.filter((d) => inWindow(donationWhen(d), range.from, range.to));
+  // The queue is a live backlog, not a period figure: always every pending one.
+  const pendingCount = allRows.filter((d) => d.status === "pending").length;
+  const current = sumPaid(allRows, range.from, range.to);
+  const totalPaidSen = current.totalSen;
+  const uniquePayers = current.payers;
+  const series = buildRangeSeries(allRows, range);
+  const upsell = summariseUpsell(allRows, range.from, range.to);
+  const upsellSeries = buildRangeSeries(allRows, range, upsellAmount);
+  const change = range.previous
+    ? momChange(current.totalSen, sumPaid(allRows, range.previous.from, range.previous.to).totalSen)
+    : null;
 
   const categoryBreakdown = buildBreakdown(
     rows,
@@ -75,17 +110,18 @@ export default async function DashboardPage() {
   const stats = [
     {
       label: "Jumlah Terkumpul",
-      value: formatMYR(totalPaidSen),
+      value: totalPaidSen,
+      kind: "myr" as const,
       icon: TrendingUp,
-      badge: mom,
+      badge: change,
     },
-    { label: "Pembayar", value: String(uniquePayers), icon: Users },
+    { label: "Pembayar", value: uniquePayers, icon: Users },
     {
       label: "Menunggu Bayaran",
-      value: String(pending.length),
+      value: pendingCount,
       icon: Clock,
     },
-    { label: "Artikel Blog", value: String(postCount ?? 0), icon: FileText },
+    { label: "Artikel Blog", value: postCount ?? 0, icon: FileText },
   ];
 
   return (
@@ -97,6 +133,23 @@ export default async function DashboardPage() {
         </p>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <DateRangePicker
+          presets={RANGE_PRESETS}
+          activeKey={range.key}
+          from={mytIsoDay(range.from)}
+          to={mytIsoDay(new Date(range.to.getTime() - 1))}
+          summary={
+            RANGE_PRESETS.find((p) => p.key === range.key)?.label ??
+            (range.key === "custom" ? "Julat sendiri" : "Tarikh")
+          }
+        />
+        <p className="text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">{range.label}</span> ({range.days}{" "}
+          hari, waktu Malaysia)
+        </p>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => {
           const Icon = s.icon;
@@ -105,7 +158,13 @@ export default async function DashboardPage() {
               <CardContent className="flex items-center justify-between p-5">
                 <div>
                   <p className="text-sm text-muted-foreground">{s.label}</p>
-                  <p className="mt-1 text-2xl font-bold">{s.value}</p>
+                  <p className="mt-1 text-2xl font-bold">
+                    <AnimatedNumber
+                      value={s.value}
+                      kind={"kind" in s ? s.kind : "int"}
+                      fromZero
+                    />
+                  </p>
                   {"badge" in s && s.badge !== null && s.badge !== undefined && (
                     <p
                       className={`mt-1 flex items-center gap-0.5 text-xs font-medium ${
@@ -117,7 +176,7 @@ export default async function DashboardPage() {
                       ) : (
                         <ArrowDownRight className="h-3.5 w-3.5" />
                       )}
-                      {Math.abs(s.badge)}% berbanding bulan lepas
+                      {Math.abs(s.badge)}% berbanding tempoh sebelumnya
                     </p>
                   )}
                 </div>
@@ -134,11 +193,66 @@ export default async function DashboardPage() {
         <CardHeader>
           <CardTitle>Jumlah Pembayaran</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Jumlah fidyah berjaya dikumpul mengikut bulan (6 bulan terakhir).
+            Jumlah fidyah berjaya dikumpul mengikut{" "}
+            {range.granularity === "day" ? "hari" : "bulan"} ({range.label}).
           </p>
         </CardHeader>
         <CardContent>
-          <PaymentsChart data={monthlySeries} />
+          <PaymentsChart data={series} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Hasil Upsell</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Kempen tambahan yang dipilih ketika membayar fidyah, mengikut{" "}
+            {range.granularity === "day" ? "hari" : "bulan"} ({range.label}).
+            Jumlah ini sudah termasuk dalam Jumlah Terkumpul di atas.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <p className="text-sm text-muted-foreground">Hasil upsell</p>
+              <p className="mt-1 text-2xl font-bold">
+                <AnimatedNumber value={upsell.totalSen} kind="myr" />
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {upsell.shareOfRevenue}% daripada jumlah terkumpul
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Kadar ambil</p>
+              <p className="mt-1 text-2xl font-bold">{upsell.takeRate}%</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {upsell.count} daripada {upsell.paidCount} pembayaran berjaya
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Purata upsell</p>
+              <p className="mt-1 text-2xl font-bold">
+                {formatMYR(upsell.count > 0 ? Math.round(upsell.totalSen / upsell.count) : 0)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">setiap pembayar yang ambil</p>
+            </div>
+          </div>
+          <PaymentsChart
+            data={upsellSeries}
+            unit="upsell"
+            color="var(--chart-2, var(--primary))"
+            emptyText="Tiada upsell dalam tempoh ini."
+          />
+          {upsell.byTitle.length > 1 && (
+            <BreakdownList
+              items={upsell.byTitle.map((t) => ({
+                label: t.title,
+                totalSen: t.totalSen,
+                count: t.count,
+                percent: t.percent,
+              }))}
+            />
+          )}
         </CardContent>
       </Card>
 
@@ -201,7 +315,7 @@ export default async function DashboardPage() {
 
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle>Sumbangan Terkini</CardTitle>
+          <CardTitle>Sumbangan Terkini (dalam tempoh)</CardTitle>
           <Link
             href="/admin/sumbangan"
             className="inline-flex items-center gap-1 text-sm font-medium text-primary"
@@ -212,7 +326,7 @@ export default async function DashboardPage() {
         <CardContent>
           {rows.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              Belum ada sumbangan direkodkan.
+              Tiada sumbangan dalam tempoh ini.
             </p>
           ) : (
             <Table>
