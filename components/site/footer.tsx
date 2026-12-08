@@ -71,6 +71,7 @@ export function Footer() {
               <FooterLink href="/#faq">Soalan Lazim</FooterLink>
             </FooterCol>
             <FooterCol title="Sumber">
+              <FooterLink href="/kaffarah">Kaffarah</FooterLink>
               <FooterLink href="/blog">Blog</FooterLink>
               <FooterLink href="/#galeri">Galeri</FooterLink>
               <FooterLink href="/tentang-kami">Tentang Kami</FooterLink>
