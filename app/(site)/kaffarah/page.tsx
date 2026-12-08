@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { KaffarahForm } from "@/components/site/kaffarah-form";
-import { KAFFARAH_KINDS } from "@/lib/kaffarah";
+import { KAFFARAH_KINDS, KAFFARAH_RATE_SEN } from "@/lib/kaffarah";
 import { getLandingContent } from "@/lib/settings";
 import { SITE_URL } from "@/lib/site-url";
 import { DEFAULT_OG_IMAGE, openGraphFor } from "@/lib/og";
@@ -24,7 +24,7 @@ import { formatMYR } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Kaffarah: Jenis, Susunan dan Cara Menunaikannya",
   description:
-    "Kaffarah bersetubuh pada siang Ramadan, zihar dan nazar atau sumpah: apa yang wajib, susunan pilihannya, bilangan orang miskin dan jumlah. Tunaikan terus secara dalam talian.",
+    "Kaffarah bersetubuh pada siang Ramadan, zihar, nazar dan sumpah: apa yang wajib, susunan pilihannya, bilangan orang miskin dan jumlah. Tunaikan terus secara dalam talian.",
   alternates: { canonical: "/kaffarah" },
   openGraph: {
     ...openGraphFor("/kaffarah"),
@@ -39,7 +39,7 @@ export const revalidate = 300;
 
 /** Poor people to feed, by kind (the feeding option of each kaffarah). */
 const FEED_JIMAK_ZIHAR = KAFFARAH_KINDS[0].persons;
-const FEED_NAZAR = KAFFARAH_KINDS[2].persons;
+const FEED_NAZAR_SUMPAH = KAFFARAH_KINDS[2].persons;
 
 interface KaffarahKind {
   id: string;
@@ -50,8 +50,20 @@ interface KaffarahKind {
   options: string[];
   feed: number;
   note?: string;
+  /** Where the rule comes from, shown under the options. */
+  source?: string;
   whatsappTopic: string;
 }
+
+const NAZAR_SUMPAH_OPTIONS = [
+  "Memberi makan 10 orang miskin, atau",
+  "memberi pakaian kepada 10 orang miskin, atau",
+  "memerdekakan seorang hamba.",
+  "Jika tidak mampu ketiga-tiganya, berpuasa tiga hari (tidak disyaratkan berturut-turut).",
+];
+
+const NAZAR_SUMPAH_SOURCE =
+  "Rujukan: Fiqh Manhaji, Jilid 2, Bab Kaffarah. Di halaman ini kami hanya menerima bayaran bagi pilihan memberi makan.";
 
 const KINDS: KaffarahKind[] = [
   {
@@ -83,17 +95,23 @@ const KINDS: KaffarahKind[] = [
   },
   {
     id: "nazar",
-    title: "Nazar atau sumpah",
-    when: "Melanggar sumpah, atau tidak menunaikan nazar yang kaffarahnya sama dengan kaffarah sumpah.",
+    title: "Nazar",
+    when: "Tidak menunaikan nazar yang telah diniatkan. Kaffarahnya sama dengan kaffarah sumpah.",
     ordered: false,
-    options: [
-      "Memberi makan 10 orang miskin, atau",
-      "memberi pakaian kepada 10 orang miskin, atau",
-      "memerdekakan seorang hamba.",
-      "Jika tidak mampu ketiga-tiganya, berpuasa tiga hari.",
-    ],
-    feed: FEED_NAZAR,
-    whatsappTopic: "nazar atau sumpah",
+    options: NAZAR_SUMPAH_OPTIONS,
+    feed: FEED_NAZAR_SUMPAH,
+    source: NAZAR_SUMPAH_SOURCE,
+    whatsappTopic: "nazar",
+  },
+  {
+    id: "sumpah",
+    title: "Sumpah",
+    when: "Melanggar sumpah, sama ada sumpah palsu atau sumpah yang benar, yang disebut dengan nama Allah.",
+    ordered: false,
+    options: NAZAR_SUMPAH_OPTIONS,
+    feed: FEED_NAZAR_SUMPAH,
+    source: NAZAR_SUMPAH_SOURCE,
+    whatsappTopic: "sumpah",
   },
 ];
 
@@ -101,12 +119,12 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Apakah beza kaffarah dengan fidyah?",
     answer:
-      "Fidyah ialah bayaran ganti bagi puasa yang tidak dapat diganti, contohnya kerana uzur kekal, hamil atau menyusu, atau lewat mengqada'. Kaffarah ialah tebusan bagi kesalahan tertentu, iaitu bersetubuh pada siang Ramadan, zihar, dan melanggar sumpah atau nazar. Fidyah dikira dan dibayar di kalkulator kami, manakala kaffarah dibayar di halaman ini.",
+      "Fidyah ialah bayaran ganti bagi puasa yang tidak dapat diganti, contohnya kerana uzur kekal, hamil atau menyusu, atau lewat mengqada'. Kaffarah ialah tebusan bagi kesalahan tertentu, iaitu bersetubuh pada siang Ramadan, zihar, melanggar sumpah dan tidak menunaikan nazar. Fidyah dikira dan dibayar di kalkulator kami, manakala kaffarah dibayar di halaman ini.",
   },
   {
     question: "Boleh terus memberi makan tanpa mencuba berpuasa?",
     answer:
-      "Bagi kaffarah bersetubuh pada siang Ramadan dan zihar, pilihan mengikut susunan: memerdekakan hamba, kemudian berpuasa dua bulan berturut-turut, kemudian memberi makan 60 orang miskin. Pilihan memberi makan hanya digunakan jika benar-benar tidak mampu berpuasa dua bulan berturut-turut, contohnya kerana sakit atau usia lanjut. Bagi nazar atau sumpah, anda boleh memilih antara memberi makan, memberi pakaian atau memerdekakan hamba.",
+      "Bagi kaffarah bersetubuh pada siang Ramadan dan zihar, pilihan mengikut susunan: memerdekakan hamba, kemudian berpuasa dua bulan berturut-turut, kemudian memberi makan 60 orang miskin. Pilihan memberi makan hanya digunakan jika benar-benar tidak mampu berpuasa dua bulan berturut-turut, contohnya kerana sakit atau usia lanjut. Bagi nazar dan sumpah, anda boleh memilih antara memberi makan, memberi pakaian atau memerdekakan hamba.",
   },
   {
     question: "Siapa yang menanggung kaffarah bersetubuh pada siang Ramadan?",
@@ -121,7 +139,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Boleh seorang miskin diberi makan 60 kali?",
     answer:
-      "Tidak. Memberi makan mesti sampai kepada bilangan orang miskin yang berlainan, iaitu 60 orang bagi kaffarah bersetubuh dan zihar, dan 10 orang bagi nazar atau sumpah. Memberi seorang berkali-kali tidak memenuhi bilangan itu.",
+      "Tidak. Memberi makan mesti sampai kepada bilangan orang miskin yang berlainan, iaitu 60 orang bagi kaffarah bersetubuh dan zihar, dan 10 orang bagi nazar dan sumpah. Memberi seorang berkali-kali tidak memenuhi bilangan itu.",
   },
   {
     question: "Boleh membayar kaffarah dengan wang?",
@@ -131,7 +149,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Berapakah anggaran jumlahnya?",
     answer:
-      "Jumlahnya ialah bilangan orang miskin didarab kadar makanan seorang yang kami gunakan untuk fidyah (60 atau 10 kali kadar itu bagi setiap kaffarah). Kadar rasmi berbeza mengikut negeri. Jika anda mahu mengesahkan kadar yang sesuai untuk anda, tanya pasukan kami atau rujuk jabatan agama negeri.",
+      "Jumlahnya ialah bilangan orang miskin didarab kadar tetap RM4 seorang (60 orang = RM240, 10 orang = RM40 bagi setiap kaffarah). Kadar ini ialah anggaran kami dan ia berasingan daripada kadar fidyah. Kadar rasmi berbeza mengikut negeri. Jika anda mahu mengesahkan kadar yang sesuai untuk anda, tanya pasukan kami atau rujuk jabatan agama negeri.",
   },
 ];
 
@@ -140,18 +158,18 @@ function whatsappHref(number: string, text: string): string {
 }
 
 /**
- * Landing page for kaffarah (bersetubuh pada siang Ramadan, zihar, nazar).
+ * Landing page for kaffarah (bersetubuh pada siang Ramadan, zihar, nazar, sumpah).
  *
  * Information first, then a payment form. A kaffarah here is priced as the
- * number of poor people to feed times the site's own per-serving rate (the
- * fidyah rate), which is not an official rate and is labelled that way.
+ * number of poor people to feed times KAFFARAH_RATE_SEN (a fixed RM4, separate
+ * from the fidyah rate), which is not an official rate and is labelled that way.
  * Rulings are stated plainly where scholars agree and flagged where they
  * differ. WhatsApp stays as the place for questions.
  */
 export default async function KaffarahPage() {
   const content = await getLandingContent();
   const whatsapp = content.whatsapp_number?.trim() || "";
-  const rate = content.fidyah_rate_sen;
+  const rate = KAFFARAH_RATE_SEN;
 
   const faqJsonLd = {
     "@context": "https://schema.org",
@@ -293,7 +311,7 @@ export default async function KaffarahPage() {
               </p>
             </div>
 
-            <div className="mt-10 grid gap-6 lg:grid-cols-3">
+            <div className="mt-10 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
               {KINDS.map((k) => (
                 <Card key={k.id} className="flex h-full flex-col">
                   <CardContent className="flex flex-1 flex-col gap-4 p-6">
@@ -326,6 +344,11 @@ export default async function KaffarahPage() {
                     {k.note && (
                       <p className="text-sm text-muted-foreground">{k.note}</p>
                     )}
+                    {k.source && (
+                      <p className="text-xs italic text-muted-foreground">
+                        {k.source}
+                      </p>
+                    )}
 
                     <div className="mt-auto rounded-lg bg-primary/5 p-4">
                       <p className="text-xs text-muted-foreground">
@@ -351,8 +374,8 @@ export default async function KaffarahPage() {
             </div>
 
             <p className="mx-auto mt-6 max-w-2xl text-center text-xs text-muted-foreground">
-              Jumlah dikira daripada kadar {formatMYR(rate)} seorang yang kami
-              gunakan untuk fidyah. Ia bukan kadar rasmi: kadar makanan seorang
+              Jumlah dikira daripada kadar tetap {formatMYR(rate)} seorang yang kami
+              gunakan. Ia bukan kadar rasmi: kadar makanan seorang
               dan cara penunaian berbeza mengikut pandangan dan negeri.
             </p>
           </div>

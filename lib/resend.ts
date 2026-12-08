@@ -65,7 +65,10 @@ export async function sendReceiptEmail(donation: Donation): Promise<void> {
               : row("Bilangan hari", String(donation.days)) +
                 row("Gandaan", `× ${donation.multiplier}`)
         }
-        ${row("Kadar sehari", formatMYR(donation.rate_sen))}
+        ${row(
+          isKaffarahCategory(donation.category) ? "Kadar seorang" : "Kadar sehari",
+          formatMYR(donation.rate_sen)
+        )}
         ${
           donation.upsell_accepted && donation.upsell_title
             ? row(
