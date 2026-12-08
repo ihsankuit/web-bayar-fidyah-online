@@ -39,13 +39,18 @@ async function getRelatedPosts(currentSlug: string): Promise<BlogPost[]> {
       .select("slug,title,excerpt,cover_image,published_at")
       .eq("status", "published")
       .lte("published_at", new Date().toISOString())
-      .neq("slug", currentSlug)
-      .order("published_at", { ascending: false })
-      // Fetch a few extra so filtering out retired slugs still leaves three.
-      .limit(6);
-    return ((data as BlogPost[]) ?? [])
-      .filter((p) => !RETIRED_BLOG_SLUGS.has(p.slug))
-      .slice(0, 3);
+      .order("published_at", { ascending: false });
+    const all = ((data as BlogPost[]) ?? []).filter(
+      (p) => !RETIRED_BLOG_SLUGS.has(p.slug)
+    );
+    // The three articles that follow this one in the list, wrapping round.
+    // Showing the newest three on every page left older articles with no
+    // internal link at all, which is what keeps a URL in "Discovered, not
+    // indexed". Taking the next three spreads links so each article is
+    // linked from three others.
+    const i = all.findIndex((p) => p.slug === currentSlug);
+    const others = [...all.slice(i + 1), ...all.slice(0, Math.max(i, 0))];
+    return others.slice(0, 3);
   } catch {
     return [];
   }
