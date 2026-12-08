@@ -34,7 +34,12 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-/** Full ihsanku logo (mark + wordmark) from the uploaded brand asset. */
+/**
+ * Full ihsanku logo (mark + wordmark) from the uploaded brand asset.
+ *
+ * A 480px WebP (about 12KB). The original SVG was a 94KB traced outline with a
+ * 4465px viewBox, loaded twice per page (header and footer).
+ */
 export function Logo({
   size = "md",
   className,
@@ -45,10 +50,10 @@ export function Logo({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src="/logo-ihsanku.svg"
+      src="/logo-ihsanku.webp"
       alt="ihsanku"
-      width={4465}
-      height={1457}
+      width={480}
+      height={157}
       className={cn(
         "w-auto",
         size === "sm" ? "h-7" : size === "lg" ? "h-12" : "h-9",

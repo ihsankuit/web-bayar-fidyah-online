@@ -11,6 +11,7 @@ import {
 import type { GalleryItem } from "@/lib/database.types";
 import { youtubeThumbnail, youtubeEmbedUrl } from "@/lib/youtube";
 import { cn } from "@/lib/utils";
+import { FallbackImage } from "@/components/site/fallback-image";
 
 function thumbnailFor(item: GalleryItem): string {
   if (item.type === "video" && item.youtube_id) {
@@ -69,13 +70,25 @@ export function Gallery({ items }: { items: GalleryItem[] }) {
               onClick={() => setActive(item)}
               className="group relative aspect-video w-[80%] flex-none snap-start overflow-hidden rounded-xl border bg-muted text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)]"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={thumbnailFor(item)}
-                alt={item.title ?? ""}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              />
+              {item.image_url ? (
+                // Our own uploads can be big originals; let the optimiser send
+                // a thumbnail-sized file, with the original as the fallback.
+                <FallbackImage
+                  src={item.image_url}
+                  alt={item.title ?? ""}
+                  sizes="(max-width: 640px) 80vw, (max-width: 1024px) 50vw, 400px"
+                  className="object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+              ) : (
+                // A YouTube thumbnail: already small and from another host.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={thumbnailFor(item)}
+                  alt={item.title ?? ""}
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+              )}
               {item.type === "video" && (
                 <span className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover:bg-black/40">
                   <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-primary shadow-lg">
