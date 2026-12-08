@@ -2,6 +2,8 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import type { Donation } from "@/lib/database.types";
 import { getCategory } from "@/lib/fidyah";
 import { ORG } from "@/lib/organization";
+import { isKaffarahCategory } from "@/lib/kaffarah";
+import { payerNote } from "@/lib/donation-note";
 import {
   RECEIPT_LOGO_ASPECT,
   RECEIPT_LOGO_PNG_BASE64,
@@ -114,7 +116,19 @@ function rowsFor(donation: Donation): TableRow[] {
   );
   const rows: TableRow[] = [];
 
-  if (donation.qada_breakdown && donation.qada_breakdown.length > 0) {
+  if (isKaffarahCategory(donation.category)) {
+    // `days` holds the number of poor people fed for a kaffarah.
+    const subtotalSen = donation.amount_sen - upsellSen;
+    rows.push({
+      label: sanitize(`${category}, ${donation.days} orang miskin`),
+      priceSen:
+        donation.days > 0 && donation.days * donation.rate_sen !== subtotalSen
+          ? Math.round(subtotalSen / donation.days)
+          : donation.rate_sen,
+      qty: donation.days,
+      subtotalSen,
+    });
+  } else if (donation.qada_breakdown && donation.qada_breakdown.length > 0) {
     // One line per missed year, so the payer can see how the total was built.
     for (const r of donation.qada_breakdown) {
       const qty = r.days * r.multiplier;
@@ -167,8 +181,9 @@ export async function buildReceiptPdf(donation: Donation): Promise<Uint8Array> {
     Buffer.from(RECEIPT_LOGO_PNG_BASE64, "base64")
   );
 
-  pdf.setTitle(`Resit Fidyah ${donation.reference}`);
-  pdf.setSubject("Resit pembayaran fidyah");
+  const kaffarah = isKaffarahCategory(donation.category);
+  pdf.setTitle(`Resit ${kaffarah ? "Kaffarah" : "Fidyah"} ${donation.reference}`);
+  pdf.setSubject(`Resit pembayaran ${kaffarah ? "kaffarah" : "fidyah"}`);
   pdf.setProducer("Bayar Fidyah Online");
 
   const newPage = (): PDFPage => {
@@ -184,7 +199,7 @@ export async function buildReceiptPdf(donation: Donation): Promise<Uint8Array> {
   const logoH = logoW / RECEIPT_LOGO_ASPECT;
   page.drawImage(logo, { x: MARGIN, y: PAGE_H - 36 - logoH, width: logoW, height: logoH });
 
-  rightText(page, "RESIT PEMBAYARAN FIDYAH", RIGHT, PAGE_H - 44, {
+  rightText(page, kaffarah ? "RESIT PEMBAYARAN KAFFARAH" : "RESIT PEMBAYARAN FIDYAH", RIGHT, PAGE_H - 44, {
     size: 8.5,
     font: bold,
     color: BRAND,
@@ -284,11 +299,7 @@ export async function buildReceiptPdf(donation: Donation): Promise<Uint8Array> {
 
   // The payer's own note. The working that older lewat qada' payments carry
   // at the top of their message is left out: the table already shows it.
-  const noteText = (donation.message ?? "")
-    .split("\n")
-    .filter((l) => !l.startsWith("Lewat qada'"))
-    .join("\n")
-    .trim();
+  const noteText = payerNote(donation.message);
   const noteLines = noteText
     ? wrapText(sanitize(noteText), font, 10, CONTENT_W - 32).slice(0, 10)
     : [];

@@ -155,7 +155,7 @@ export async function buildKnowledgeBase(): Promise<string> {
     "- **Zihar:** pilihan dan susunan yang sama, memberi makan 60 orang miskin sebagai pilihan akhir.",
     "- **Nazar atau sumpah:** memberi makan 10 orang miskin, memberi pakaian kepada 10 orang, atau memerdekakan hamba; jika tidak mampu, berpuasa tiga hari.",
     "- Memberi makan mesti sampai kepada bilangan orang miskin yang berlainan, bukan seorang berkali-kali.",
-    "- Kaffarah TIDAK dikira atau dibayar melalui kalkulator fidyah. Pengguna dihubungkan dengan pasukan kami melalui WhatsApp.",
+    "- Kaffarah TIDAK dikira atau dibayar melalui kalkulator fidyah. Ia dibayar di halaman kaffarah (" + `${SITE_URL}/kaffarah` + "): pilih jenis dan bilangan, sahkan pengakuan, dan bayar melalui FPX, kad atau QR. Satu kaffarah = bilangan orang miskin (60 atau 10) × kadar seorang yang sama dengan kadar fidyah (anggaran, bukan kadar rasmi). Soalan boleh ditanya kepada pasukan kami melalui WhatsApp.",
     "- Maklumat ini bukan fatwa. Untuk kes khusus, rujuk pejabat mufti atau jabatan agama negeri."
   );
 

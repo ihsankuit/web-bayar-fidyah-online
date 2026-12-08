@@ -14,6 +14,8 @@ import { Footer } from "@/components/site/footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { KaffarahForm } from "@/components/site/kaffarah-form";
+import { KAFFARAH_KINDS } from "@/lib/kaffarah";
 import { getLandingContent } from "@/lib/settings";
 import { SITE_URL } from "@/lib/site-url";
 import { DEFAULT_OG_IMAGE, openGraphFor } from "@/lib/og";
@@ -22,7 +24,7 @@ import { formatMYR } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Kaffarah: Jenis, Susunan dan Cara Menunaikannya",
   description:
-    "Kaffarah bersetubuh pada siang Ramadan, zihar dan nazar atau sumpah: apa yang wajib, susunan pilihannya, bilangan orang miskin dan anggaran jumlah. Hubungi pasukan kami untuk menguruskannya.",
+    "Kaffarah bersetubuh pada siang Ramadan, zihar dan nazar atau sumpah: apa yang wajib, susunan pilihannya, bilangan orang miskin dan jumlah. Tunaikan terus secara dalam talian.",
   alternates: { canonical: "/kaffarah" },
   openGraph: {
     ...openGraphFor("/kaffarah"),
@@ -36,8 +38,8 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 /** Poor people to feed, by kind (the feeding option of each kaffarah). */
-const FEED_JIMAK_ZIHAR = 60;
-const FEED_NAZAR = 10;
+const FEED_JIMAK_ZIHAR = KAFFARAH_KINDS[0].persons;
+const FEED_NAZAR = KAFFARAH_KINDS[2].persons;
 
 interface KaffarahKind {
   id: string;
@@ -99,7 +101,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Apakah beza kaffarah dengan fidyah?",
     answer:
-      "Fidyah ialah bayaran ganti bagi puasa yang tidak dapat diganti, contohnya kerana uzur kekal, hamil atau menyusu, atau lewat mengqada'. Kaffarah ialah tebusan bagi kesalahan tertentu, iaitu bersetubuh pada siang Ramadan, zihar, dan melanggar sumpah atau nazar. Fidyah boleh dikira dan dibayar di kalkulator kami, manakala kaffarah diuruskan melalui pasukan kami.",
+      "Fidyah ialah bayaran ganti bagi puasa yang tidak dapat diganti, contohnya kerana uzur kekal, hamil atau menyusu, atau lewat mengqada'. Kaffarah ialah tebusan bagi kesalahan tertentu, iaitu bersetubuh pada siang Ramadan, zihar, dan melanggar sumpah atau nazar. Fidyah dikira dan dibayar di kalkulator kami, manakala kaffarah dibayar di halaman ini.",
   },
   {
     question: "Boleh terus memberi makan tanpa mencuba berpuasa?",
@@ -124,12 +126,12 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Boleh membayar kaffarah dengan wang?",
     answer:
-      "Kaffarah memberi makan pada asalnya dengan makanan asasi, dan ulama berbeza pandangan tentang menggantikannya dengan wang. Hubungi kami untuk penjelasan tentang cara pengurusan yang kami tawarkan, dan rujuk mufti jika anda mahu kepastian hukum.",
+      "Kaffarah memberi makan pada asalnya dengan makanan asasi, dan ulama berbeza pandangan tentang menggantikannya dengan wang. Semasa membayar di halaman ini, anda mewakilkan pertubuhan kami membeli makanan dan mengagihkannya kepada orang miskin bagi pihak anda, dan anda mengesahkan perwakilan itu. Jika anda mahu kepastian hukum, rujuk mufti atau jabatan agama negeri anda.",
   },
   {
     question: "Berapakah anggaran jumlahnya?",
     answer:
-      "Jumlahnya bergantung pada kadar makanan seorang miskin. Sebagai anggaran dengan kadar yang kami gunakan untuk fidyah, memberi makan 60 orang dan 10 orang masing-masing ialah 60 dan 10 kali kadar itu (lihat angka di atas). Kadar rasmi berbeza mengikut negeri, jadi pastikan dengan pasukan kami.",
+      "Jumlahnya ialah bilangan orang miskin didarab kadar makanan seorang yang kami gunakan untuk fidyah (60 atau 10 kali kadar itu bagi setiap kaffarah). Kadar rasmi berbeza mengikut negeri. Jika anda mahu mengesahkan kadar yang sesuai untuk anda, tanya pasukan kami atau rujuk jabatan agama negeri.",
   },
 ];
 
@@ -140,11 +142,11 @@ function whatsappHref(number: string, text: string): string {
 /**
  * Landing page for kaffarah (bersetubuh pada siang Ramadan, zihar, nazar).
  *
- * Information first, then a conversation: the payment flow on this site is
- * built for fidyah, so kaffarah goes to the team on WhatsApp rather than a
- * checkout. Amounts are estimates built from the site's own fidyah rate and
- * labelled as such, never a stated official rate. Rulings are stated plainly
- * where scholars agree and flagged where they differ.
+ * Information first, then a payment form. A kaffarah here is priced as the
+ * number of poor people to feed times the site's own per-serving rate (the
+ * fidyah rate), which is not an official rate and is labelled that way.
+ * Rulings are stated plainly where scholars agree and flagged where they
+ * differ. WhatsApp stays as the place for questions.
  */
 export default async function KaffarahPage() {
   const content = await getLandingContent();
@@ -176,7 +178,12 @@ export default async function KaffarahPage() {
 
   const cta = (topic?: string, className?: string, large = false) =>
     whatsapp ? (
-      <Button asChild size={large ? "lg" : "default"} className={className}>
+      <Button
+        asChild
+        size={large ? "lg" : "default"}
+        variant="outline"
+        className={className}
+      >
         <a
           href={whatsappHref(
             whatsapp,
@@ -187,13 +194,18 @@ export default async function KaffarahPage() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          <MessageCircle /> Tanya pasukan kami di WhatsApp
+          <MessageCircle /> Ada soalan? Tanya di WhatsApp
         </a>
       </Button>
     ) : (
-      <Button asChild size={large ? "lg" : "default"} className={className}>
+      <Button
+        asChild
+        size={large ? "lg" : "default"}
+        variant="outline"
+        className={className}
+      >
         <Link href="/hubungi">
-          <MessageCircle /> Hubungi pasukan kami
+          <MessageCircle /> Ada soalan? Hubungi kami
         </Link>
       </Button>
     );
@@ -228,20 +240,22 @@ export default async function KaffarahPage() {
             <p className="mx-auto mt-5 max-w-2xl text-pretty text-lg text-muted-foreground">
               Kaffarah ialah tebusan bagi kesalahan tertentu. Fahami jenis yang
               berkenaan dengan anda, susunan pilihannya, dan bilangan orang
-              miskin yang perlu diberi makan, kemudian hubungi kami untuk
-              dibimbing langkah seterusnya.
+              miskin yang perlu diberi makan, kemudian tunaikan terus di
+              sini.
             </p>
             <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-              {cta(undefined, "w-full sm:w-auto", true)}
+              <Button asChild size="lg" className="w-full sm:w-auto">
+                <a href="#bayar">
+                  Bayar kaffarah <ArrowRight />
+                </a>
+              </Button>
               <Button
                 asChild
                 size="lg"
                 variant="outline"
                 className="w-full sm:w-auto"
               >
-                <a href="#jenis">
-                  Lihat jenis kaffarah <ArrowRight />
-                </a>
+                <a href="#jenis">Lihat jenis kaffarah</a>
               </Button>
             </div>
           </div>
@@ -315,7 +329,7 @@ export default async function KaffarahPage() {
 
                     <div className="mt-auto rounded-lg bg-primary/5 p-4">
                       <p className="text-xs text-muted-foreground">
-                        Anggaran jika memberi makan {k.feed} orang
+                        Jumlah jika memberi makan {k.feed} orang
                       </p>
                       <p className="text-2xl font-bold text-primary-strong">
                         {formatMYR(rate * k.feed)}
@@ -325,14 +339,19 @@ export default async function KaffarahPage() {
                       </p>
                     </div>
 
-                    {cta(k.whatsappTopic, "w-full")}
+                    <div className="space-y-2">
+                      <Button asChild className="w-full">
+                        <a href="#bayar">Bayar kaffarah ini</a>
+                      </Button>
+                      {cta(k.whatsappTopic, "w-full")}
+                    </div>
                   </CardContent>
                 </Card>
               ))}
             </div>
 
             <p className="mx-auto mt-6 max-w-2xl text-center text-xs text-muted-foreground">
-              Anggaran dikira daripada kadar {formatMYR(rate)} seorang yang kami
+              Jumlah dikira daripada kadar {formatMYR(rate)} seorang yang kami
               gunakan untuk fidyah. Ia bukan kadar rasmi: kadar makanan seorang
               dan cara penunaian berbeza mengikut pandangan dan negeri.
             </p>
@@ -382,6 +401,26 @@ export default async function KaffarahPage() {
           </div>
         </section>
 
+        {/* Pay */}
+        <section id="bayar" className="scroll-mt-20 py-12 sm:py-16">
+          <div className="mx-auto max-w-3xl px-4">
+            <div className="text-center">
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                Tunaikan kaffarah anda
+              </h2>
+              <p className="mt-3 text-muted-foreground">
+                Pilih jenis dan bilangan, sahkan pengakuan, dan bayar. Resit
+                dihantar ke emel anda.
+              </p>
+            </div>
+            <Card className="mt-8">
+              <CardContent className="p-5 sm:p-8">
+                <KaffarahForm rateSen={rate} />
+              </CardContent>
+            </Card>
+          </div>
+        </section>
+
         {/* FAQ */}
         <section id="soalan-lazim" className="scroll-mt-20 py-12 sm:py-16">
           <div className="mx-auto max-w-3xl px-4">
@@ -413,12 +452,11 @@ export default async function KaffarahPage() {
         <section className="px-4 pb-16">
           <div className="mx-auto max-w-3xl rounded-2xl bg-primary/5 p-8 text-center sm:p-10">
             <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Perlukan bimbingan?
+              Masih ragu? Tanya kami dahulu
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
               Beritahu kami jenis kaffarah yang berkenaan. Pasukan kami akan
-              menerangkan pilihan dan jumlah, dan membimbing anda langkah demi
-              langkah.
+              menerangkan pilihan dan jumlah sebelum anda membayar.
             </p>
             <div className="mt-6 flex justify-center">
               {cta(undefined, "w-full sm:w-auto", true)}

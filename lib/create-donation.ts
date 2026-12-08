@@ -6,6 +6,12 @@ import {
   type FidyahCalculationResult,
 } from "@/lib/fidyah";
 import { getLandingContent } from "@/lib/settings";
+import {
+  isKaffarahCategory,
+  kaffarahOrder,
+  type KaffarahAck,
+  type KaffarahOrder,
+} from "@/lib/kaffarah";
 import { getUpsellSettings } from "@/lib/upsell";
 import { isMissingColumnError } from "@/lib/db-errors";
 import {
@@ -46,6 +52,10 @@ export interface CreateDonationInput {
   qada?: QadaRowInput[];
   /** Lewat qada' without the delay multiplier (payer cannot afford it). */
   qadaBasicOnly?: boolean;
+  /** Kaffarah: how many to settle (one kaffarah = a fixed number of people). */
+  units?: number;
+  /** Kaffarah: the declarations the payer ticked. */
+  kaffarahAck?: Partial<KaffarahAck>;
   /**
    * The fidyah amount (sen, upsell excluded) the payer was shown. If the
    * server works out something different — a wrong device clock, or a page
@@ -118,6 +128,8 @@ export interface PriceInput {
   qada?: QadaRowInput[];
   /** Lewat qada' without the delay multiplier, for a payer who cannot afford it. */
   qadaBasicOnly?: boolean;
+  units?: number;
+  kaffarahAck?: Partial<KaffarahAck>;
   expectedFidyahSen?: number;
 }
 
@@ -126,6 +138,7 @@ type PricedOrder =
       ok: true;
       calc: FidyahCalculationResult;
       qada: Extract<QadaOrder, { ok: true }> | null;
+      kaffarah: Extract<KaffarahOrder, { ok: true }> | null;
     }
   | {
       ok: false;
@@ -141,6 +154,45 @@ type PricedOrder =
 function priceOrder(input: PriceInput, rateSen: number, now: Date): PricedOrder {
   if (!getCategory(input.category)) {
     return { ok: false, status: 400, error: "Kategori tidak sah." };
+  }
+
+  if (isKaffarahCategory(input.category)) {
+    if (input.qada && input.qada.length > 0) {
+      return {
+        ok: false,
+        status: 400,
+        error: "Pecahan tahun hanya untuk kategori Lewat qada'.",
+      };
+    }
+    const order = kaffarahOrder(
+      input.category,
+      input.units,
+      rateSen,
+      input.kaffarahAck
+    );
+    if (!order.ok) return { ok: false, status: 400, error: order.error };
+    if (
+      input.expectedFidyahSen !== undefined &&
+      input.expectedFidyahSen !== order.totalSen
+    ) {
+      return {
+        ok: false,
+        status: 409,
+        error:
+          "Jumlah telah dikemas kini. Sila semak semula sebelum membayar.",
+        details: {
+          code: "AMOUNT_CHANGED",
+          amountSen: order.totalSen,
+          serverTime: now.toISOString(),
+        },
+      };
+    }
+    return {
+      ok: true,
+      calc: calculateFidyah({ days: order.persons, multiplier: 1, rateSen }),
+      qada: null,
+      kaffarah: order,
+    };
   }
 
   let qada: Extract<QadaOrder, { ok: true }> | null = null;
@@ -194,7 +246,7 @@ function priceOrder(input: PriceInput, rateSen: number, now: Date): PricedOrder 
       error: "Jumlah minimum pembayaran ialah RM1.00.",
     };
   }
-  return { ok: true, calc, qada };
+  return { ok: true, calc, qada, kaffarah: null };
 }
 
 export type QuoteResult =
@@ -244,7 +296,7 @@ export async function createDonation(
   const content = await getLandingContent();
   const priced = priceOrder(input, content.fidyah_rate_sen, new Date());
   if (!priced.ok) return priced;
-  const { calc, qada } = priced;
+  const { calc, qada, kaffarah } = priced;
 
   if (
     qada &&
@@ -263,7 +315,8 @@ export async function createDonation(
   // The upsell amount is caller-adjustable (like a tip), but only applies if
   // the campaign is actually enabled right now — never trust that alone.
   const upsell = await getUpsellSettings();
-  const upsellApplied = input.upsellAccepted && upsell.enabled;
+  // A kaffarah is a settled obligation, not a donation drive: no upsell.
+  const upsellApplied = !kaffarah && input.upsellAccepted && upsell.enabled;
   const upsellAmountSen = upsellApplied
     ? input.upsellAmountSen ?? upsell.amount_sen
     : 0;
@@ -303,7 +356,9 @@ export async function createDonation(
       multiplier: calc.multiplier,
       rate_sen: calc.rateSen,
       amount_sen: totalSen,
-      message: input.message || null,
+      message: kaffarah
+        ? [...kaffarah.notes, input.message].filter(Boolean).join("\n")
+        : input.message || null,
       status: "pending",
       upsell_accepted: upsellApplied,
       upsell_title: upsellApplied ? upsell.title : null,
@@ -389,7 +444,9 @@ export async function createDonation(
       // The upsell rides along as its own line item rather than being folded
       // into the fidyah amount, so the CHIP receipt itemises the two.
       amountSen: calc.totalSen,
-      description: `Fidyah ${calc.days} hari — ${reference}`,
+      description: kaffarah
+        ? `${kaffarah.kind.title}, ${kaffarah.persons} orang miskin — ${reference}`
+        : `Fidyah ${calc.days} hari — ${reference}`,
       extraLineItem: upsellApplied
         ? {
             description: upsell.title || "Kempen Tambahan",

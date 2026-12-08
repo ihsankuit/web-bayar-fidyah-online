@@ -1,4 +1,6 @@
 import { Resend } from "resend";
+import { isKaffarahCategory } from "@/lib/kaffarah";
+import { payerNote } from "@/lib/donation-note";
 import type { Donation } from "@/lib/database.types";
 import { formatMYR, formatDate } from "@/lib/utils";
 import { getCategory } from "@/lib/fidyah";
@@ -38,7 +40,9 @@ export async function sendReceiptEmail(donation: Donation): Promise<void> {
   const html = `
   <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #1a2333;">
     <div style="background: #2563eb; color: #fff; padding: 24px; border-radius: 12px 12px 0 0;">
-      <h1 style="margin: 0; font-size: 20px;">Resit Pembayaran Fidyah</h1>
+      <h1 style="margin: 0; font-size: 20px;">Resit Pembayaran ${
+        isKaffarahCategory(donation.category) ? "Kaffarah" : "Fidyah"
+      }</h1>
       <p style="margin: 4px 0 0; opacity: .9;">Terima kasih atas pembayaran anda.</p>
     </div>
     <div style="border: 1px solid #e2e6ef; border-top: none; padding: 24px; border-radius: 0 0 12px 12px;">
@@ -56,8 +60,10 @@ export async function sendReceiptEmail(donation: Donation): Promise<void> {
                   )
                 )
                 .join("")
-            : row("Bilangan hari", String(donation.days)) +
-              row("Gandaan", `× ${donation.multiplier}`)
+            : isKaffarahCategory(donation.category)
+              ? row("Bilangan orang miskin", String(donation.days))
+              : row("Bilangan hari", String(donation.days)) +
+                row("Gandaan", `× ${donation.multiplier}`)
         }
         ${row("Kadar sehari", formatMYR(donation.rate_sen))}
         ${
@@ -167,11 +173,7 @@ function row(label: string, value: string): string {
 
 /** The payer's own note as a table row; blank when there is none. */
 function emailNote(message: string | null): string {
-  const text = (message ?? "")
-    .split("\n")
-    .filter((l) => !l.startsWith("Lewat qada'"))
-    .join("\n")
-    .trim();
+  const text = payerNote(message);
   return text
     ? row("Catatan", `<span style="white-space: pre-wrap;">${escapeHtml(text)}</span>`)
     : "";
