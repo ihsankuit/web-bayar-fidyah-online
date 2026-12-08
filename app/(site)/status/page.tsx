@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isKaffarahCategory } from "@/lib/kaffarah";
 import Link from "next/link";
 import { CheckCircle2, Download, XCircle, HelpCircle, Clock } from "lucide-react";
 
@@ -110,7 +111,11 @@ export default async function StatusPage({
 
             <p className="text-muted-foreground">
               {paid
-                ? "Terima kasih. Fidyah anda telah diterima dan resit rasmi telah dihantar ke emel anda."
+                ? `Terima kasih. ${
+                    donation && isKaffarahCategory(donation.category)
+                      ? "Kaffarah"
+                      : "Fidyah"
+                  } anda telah diterima dan resit rasmi telah dihantar ke emel anda.`
                 : pending
                   ? "Terima kasih. Bayaran anda sedang diproses. Ini biasanya mengambil masa beberapa saat sahaja — resit akan dihantar ke emel anda sebaik pengesahan diterima."
                   : failed

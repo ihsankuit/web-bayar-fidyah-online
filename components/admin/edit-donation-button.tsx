@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { updateDonation } from "@/app/admin/(panel)/sumbangan/actions";
 import type { Donation } from "@/lib/database.types";
 import { FIDYAH_CATEGORIES, NEGERI } from "@/lib/fidyah";
+import { KAFFARAH_KINDS } from "@/lib/kaffarah";
 import {
   isApiRecorded,
   needsReview,
@@ -374,6 +375,11 @@ export function EditDonationButton({ donation }: { donation: Donation }) {
                   {FIDYAH_CATEGORIES.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.title}
+                    </option>
+                  ))}
+                  {KAFFARAH_KINDS.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {k.title}
                     </option>
                   ))}
                 </select>

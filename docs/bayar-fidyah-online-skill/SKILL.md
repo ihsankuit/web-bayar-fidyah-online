@@ -78,6 +78,8 @@ Required: `name`, `email`, `category`, and `days` (not needed for
 defaults to `"chip"`, and `utm_source` defaults to `"api"` so these rows can
 be told apart from payers who came through the site.
 
+Kaffarah (`kaffarah_jimak`, `kaffarah_zihar`, `kaffarah_nazar`) is paid on the website's `/kaffarah` page, not through this API: it needs the payer's declarations, so `POST /donations` and `POST /quote` refuse those categories.
+
 Valid `category` values: `uzur_tua`, `sakit_kronik`, `hamil_menyusu`,
 `lewat_qada`, `meninggal_dunia`, `lain`.
 

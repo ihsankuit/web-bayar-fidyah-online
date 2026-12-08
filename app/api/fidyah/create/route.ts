@@ -8,6 +8,7 @@ import { parseCookieHeader } from "@/lib/tracking/cookies";
 import { parseGaClientId } from "@/lib/tracking/google";
 import { normalizeOrigin } from "@/lib/site-url";
 import { MAX_QADA_ROWS } from "@/lib/ramadan";
+import { MAX_KAFFARAH_UNITS } from "@/lib/kaffarah";
 
 const schema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -33,6 +34,11 @@ const schema = z.object({
     .max(MAX_QADA_ROWS)
     .optional(),
   qadaBasicOnly: z.boolean().optional(),
+  // Kaffarah: how many, and the two declarations. The amount is the server's.
+  units: z.number().int().min(1).max(MAX_KAFFARAH_UNITS).optional(),
+  kaffarahAck: z
+    .object({ eligibility: z.boolean(), wakalah: z.boolean() })
+    .optional(),
   expectedFidyahSen: z.number().int().optional(),
   method: z.enum(["chip", "manual"]).optional().default("chip"),
   upsellAccepted: z.boolean().optional().default(false),
@@ -103,6 +109,8 @@ export async function POST(request: Request) {
     multiplier: input.multiplier,
     qada: input.qada,
     qadaBasicOnly: input.qadaBasicOnly,
+    units: input.units,
+    kaffarahAck: input.kaffarahAck,
     expectedFidyahSen: input.expectedFidyahSen,
     message: input.message,
     method: input.method,

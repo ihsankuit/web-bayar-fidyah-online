@@ -91,11 +91,17 @@ export async function buildKnowledgeBase(): Promise<string> {
     "- Kadar ini mewakili nilai secupak (lebih kurang 700 gram) makanan asasi.",
     "- Kadar rasmi ditetapkan oleh pihak berkuasa agama setiap negeri dan boleh berbeza. Jika pengguna bertanya kadar rasmi negeri mereka, rujuk mereka kepada jabatan agama negeri berkenaan.",
     "",
-    "**Formula:** jumlah = bilangan hari × gandaan tahun kelewatan × kadar sehari",
+    "**Formula (kategori selain lewat qada'):** jumlah = bilangan hari × kadar sehari.",
     "",
-    `Contoh: 7 hari yang dilewatkan selama 3 tahun = 7 × 3 × ${rate} = ${formatMYR(
-      7 * 3 * content.fidyah_rate_sen
-    )}`
+    `Contoh: 7 hari = 7 × ${rate} = ${formatMYR(7 * content.fidyah_rate_sen)}`,
+    "",
+    "**Lewat qada' (qada' dilewatkan sehingga Ramadan berikutnya):** kalkulator meminta tahun puasa ditinggalkan dan bilangan hari bagi setiap tahun, sehingga 60 tahun ke belakang. Gandaan setiap tahun ialah bilangan Ramadan yang sudah bermula sejak tahun itu, dikira oleh sistem dan tiada had atas. Tahun terkini yang Ramadan berikutnya belum bermula bergandaan 0. Jumlah = jumlah (hari setiap tahun × gandaan tahun itu) × kadar sehari. Gandaan bertambah satu apabila Ramadan baharu bermula.",
+    "",
+    `Contoh: 5 hari ditinggalkan pada tahun yang sudah dilepasi 3 Ramadan = 5 × 3 × ${rate} = ${formatMYR(
+      5 * 3 * content.fidyah_rate_sen
+    )}`,
+    "",
+    "Pembayar yang tidak mampu membayar gandaan boleh memilih bayaran asas sahaja (hari × kadar, tanpa gandaan). Jumlah lewat qada' RM5,000 ke atas dibayar melalui pindahan bank dan disemak oleh pasukan kami, bukan melalui pembayaran dalam talian."
   );
 
   push(
@@ -126,7 +132,7 @@ export async function buildKnowledgeBase(): Promise<string> {
     "## Cara membayar",
     "",
     "1. Buka kalkulator di " + `${SITE_URL}/#kira`,
-    "2. Pilih kategori, masukkan bilangan hari puasa yang ditinggalkan dan gandaan tahun kelewatan.",
+    "2. Pilih kategori dan masukkan bilangan hari puasa yang ditinggalkan. Untuk lewat qada', pilih tahun puasa ditinggalkan dan hari bagi setiap tahun.",
     "3. Jumlah dikira secara automatik dan dipaparkan sebelum bayaran.",
     "4. Isi nama, emel, dan nombor telefon (pilihan).",
     "5. Bayar melalui FPX (perbankan internet), kad kredit/debit, atau QR.",
@@ -138,6 +144,19 @@ export async function buildKnowledgeBase(): Promise<string> {
         : ""),
     "",
     "Laman ini tidak menyimpan butiran kad atau maklumat perbankan — semuanya kekal di pihak gerbang pembayaran."
+  );
+
+  push(
+    "## Kaffarah (bukan fidyah)",
+    "",
+    "Kaffarah ialah tebusan bagi kesalahan tertentu, berbeza daripada fidyah. Halaman maklumat: " + `${SITE_URL}/kaffarah`,
+    "",
+    "- **Bersetubuh pada siang Ramadan:** memerdekakan hamba; jika tidak mampu, berpuasa dua bulan berturut-turut; jika tidak mampu juga, memberi makan 60 orang miskin (mengikut susunan). Puasa hari itu tetap perlu diqada'.",
+    "- **Zihar:** pilihan dan susunan yang sama, memberi makan 60 orang miskin sebagai pilihan akhir.",
+    "- **Nazar atau sumpah:** memberi makan 10 orang miskin, memberi pakaian kepada 10 orang, atau memerdekakan hamba; jika tidak mampu, berpuasa tiga hari.",
+    "- Memberi makan mesti sampai kepada bilangan orang miskin yang berlainan, bukan seorang berkali-kali.",
+    "- Kaffarah TIDAK dikira atau dibayar melalui kalkulator fidyah. Ia dibayar di halaman kaffarah (" + `${SITE_URL}/kaffarah` + "): pilih jenis dan bilangan, sahkan pengakuan, dan bayar melalui FPX, kad atau QR. Satu kaffarah = bilangan orang miskin (60 atau 10) × kadar seorang yang sama dengan kadar fidyah (anggaran, bukan kadar rasmi). Soalan boleh ditanya kepada pasukan kami melalui WhatsApp.",
+    "- Maklumat ini bukan fatwa. Untuk kes khusus, rujuk pejabat mufti atau jabatan agama negeri."
   );
 
   push(

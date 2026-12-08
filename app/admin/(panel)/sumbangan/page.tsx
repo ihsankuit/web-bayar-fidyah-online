@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isKaffarahCategory } from "@/lib/kaffarah";
 import { formatQadaBreakdown } from "@/lib/ramadan";
 import { Download, RefreshCw, Send } from "lucide-react";
 
@@ -294,9 +295,11 @@ export default async function SumbanganPage({
                       {getCategory(d.category)?.title ?? d.category}
                     </TableCell>
                     <TableCell className="hidden text-sm lg:table-cell">
-                      {d.qada_breakdown?.length
-                        ? `${d.qada_breakdown.length} tahun`
-                        : `${d.days} × ${d.multiplier}`}
+                      {isKaffarahCategory(d.category)
+                        ? `${d.days} orang miskin`
+                        : d.qada_breakdown?.length
+                          ? `${d.qada_breakdown.length} tahun`
+                          : `${d.days} × ${d.multiplier}`}
                       {d.qada_breakdown?.length ? (
                         <div className="text-xs text-muted-foreground">
                           {formatQadaBreakdown(d.qada_breakdown)}

@@ -1,3 +1,4 @@
+import { getKaffarahKind } from "@/lib/kaffarah";
 /**
  * Fidyah domain logic.
  *
@@ -69,8 +70,24 @@ export const FIDYAH_CATEGORIES: FidyahCategory[] = [
   },
 ];
 
-export function getCategory(id: string): FidyahCategory | undefined {
-  return FIDYAH_CATEGORIES.find((c) => c.id === id);
+/** What a receipt or admin list needs to name a category. */
+export interface CategoryInfo {
+  id: string;
+  title: string;
+  description: string;
+}
+
+/**
+ * Any category a donation can carry: the fidyah ones, and the kaffarah kinds
+ * (which are paid on their own page, not through the fidyah form).
+ */
+export function getCategory(id: string): CategoryInfo | undefined {
+  const fidyah = FIDYAH_CATEGORIES.find((c) => c.id === id);
+  if (fidyah) return fidyah;
+  const kaffarah = getKaffarahKind(id);
+  return kaffarah
+    ? { id: kaffarah.id, title: kaffarah.title, description: "" }
+    : undefined;
 }
 
 /**

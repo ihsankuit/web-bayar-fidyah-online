@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isKaffarahCategory } from "@/lib/kaffarah";
 import { formatQadaBreakdown } from "@/lib/ramadan";
 import { paymentMethodLabel } from "@/lib/payment-methods";
 import { notFound } from "next/navigation";
@@ -151,9 +152,11 @@ export default async function PayerProfilePage({
                   <TableCell className="text-sm">
                     {getCategory(d.category)?.title ?? d.category}
                     <div className="text-xs text-muted-foreground">
-                      {d.qada_breakdown?.length
-                        ? formatQadaBreakdown(d.qada_breakdown)
-                        : `${d.days} × ${d.multiplier}`}
+                      {isKaffarahCategory(d.category)
+                        ? `${d.days} orang miskin`
+                        : d.qada_breakdown?.length
+                          ? formatQadaBreakdown(d.qada_breakdown)
+                          : `${d.days} × ${d.multiplier}`}
                     </div>
                   </TableCell>
                   <TableCell className="text-right font-medium">
