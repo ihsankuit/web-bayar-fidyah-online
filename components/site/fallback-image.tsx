@@ -23,6 +23,7 @@ export function FallbackImage({
   sizes,
   className,
   priority = false,
+  unoptimized = false,
 }: {
   src: string;
   alt: string;
@@ -30,6 +31,12 @@ export function FallbackImage({
   sizes: string;
   className?: string;
   priority?: boolean;
+  /**
+   * Serve the file as it is, skipping the optimiser. For files we ship in
+   * public/ that are already the right size: nothing to gain, and it keeps
+   * them working when the optimiser is unavailable.
+   */
+  unoptimized?: boolean;
 }) {
   const [stage, setStage] = useState<"optimised" | "original" | "failed">(
     "optimised"
@@ -63,6 +70,7 @@ export function FallbackImage({
       fill
       sizes={sizes}
       priority={priority}
+      unoptimized={unoptimized}
       className={className}
       onError={() => setStage("original")}
     />
