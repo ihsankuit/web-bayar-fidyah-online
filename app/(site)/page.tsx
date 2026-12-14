@@ -44,13 +44,33 @@ import { getFeaturedGuides } from "@/lib/guides";
 import { parseYouTubeId, youtubeEmbedUrl } from "@/lib/youtube";
 import { formatMYR } from "@/lib/utils";
 import { ScrollReveal } from "@/components/site/scroll-reveal";
+import { RamadanCountdown } from "@/components/site/ramadan-countdown";
+import {
+  formatCalendarDate,
+  latestRamadanHijriYear,
+  nextRamadan,
+  ramadanStart,
+} from "@/lib/ramadan";
+import { malaysiaTodayKey } from "@/lib/ramadan-countdown";
 import { SocialProofNotification } from "@/components/site/social-proof-notification";
 import { SITE_URL } from "@/lib/site-url";
 import { ORG, ORG_SAME_AS } from "@/lib/organization";
 
 export const revalidate = 60;
 
+const pad = (n: number) => String(n).padStart(2, "0");
+const toKey = (d: { year: number; month: number; day: number }) =>
+  `${d.year}-${pad(d.month)}-${pad(d.day)}`;
+
 export default async function HomePage() {
+  // 1 Ramadan of this year and next, so the strip flips over on the day even
+  // though this page is cached.
+  const nowDate = new Date();
+  const nextRamadanInfo = nextRamadan(nowDate);
+  const ramadanStartKeys = [
+    toKey(ramadanStart(latestRamadanHijriYear(nowDate))),
+    toKey(nextRamadanInfo.start),
+  ];
   const [content, upsell, gallery, socialProof, agihanUpdates, featuredGuides] =
     await Promise.all([
       getLandingContent(),
@@ -247,6 +267,11 @@ export default async function HomePage() {
       <Navbar />
       <SocialProofNotification items={socialProof} />
       <main className="flex-1">
+        <RamadanCountdown
+          startKeys={ramadanStartKeys}
+          serverTodayKey={malaysiaTodayKey()}
+          startLabel={formatCalendarDate(nextRamadanInfo.start)}
+        />
         {/* Hero */}
         <section className="relative overflow-hidden">
           {content.hero_image_url && (
