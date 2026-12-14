@@ -42,25 +42,25 @@ export function RamadanCountdown({
   if (!status) return null;
 
   return (
-    <div className="border-b border-primary/15 bg-primary/5">
+    <div className="border-b border-red-950 bg-red-900 text-white">
       <div className="mx-auto flex max-w-6xl flex-col items-start gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <MoonStar className="h-5 w-5 shrink-0 text-primary-strong" />
+          <MoonStar className="h-5 w-5 shrink-0 text-yellow-300" />
           {status.kind === "before" ? (
             <p className="text-sm">
-              <span className="text-xl font-extrabold text-primary-strong tabular-nums">
+              <span className="text-xl font-extrabold text-yellow-300 tabular-nums">
                 {status.daysLeft}
               </span>{" "}
               <span className="font-semibold">
                 hari lagi menuju Ramadan
               </span>
-              <span className="text-muted-foreground">
+              <span className="text-white/80">
                 {" "}
                 (anggaran {startLabel}; tarikh sebenar ikut pengumuman rasmi)
               </span>
             </p>
           ) : (
-            <p className="text-sm font-semibold">
+            <p className="text-sm font-semibold text-yellow-300">
               Ramadan Mubarak. Hari ke-{status.day} Ramadan.
             </p>
           )}
@@ -68,7 +68,7 @@ export function RamadanCountdown({
         {status.kind === "before" && (
           <Link
             href="#kira"
-            className="text-sm font-medium text-primary-strong underline-offset-4 hover:underline"
+            className="text-sm font-semibold text-yellow-300 underline underline-offset-4 hover:text-yellow-200"
           >
             Langsaikan fidyah dan qada&apos; sebelum Ramadan
           </Link>
