@@ -117,3 +117,15 @@ export async function sendFacebookPurchase(
     return false;
   }
 }
+
+/**
+ * The raw fbclid inside a Meta `_fbc` cookie value. The cookie is
+ * `fb.<subdomainIndex>.<creationTimeMs>.<fbclid>`; anything else (missing,
+ * malformed) has no fbclid to give.
+ */
+export function fbclidFromFbc(fbc: string | null | undefined): string {
+  if (!fbc) return "";
+  const parts = fbc.split(".");
+  if (parts[0] !== "fb" || parts.length < 4) return "";
+  return parts.slice(3).join(".");
+}
