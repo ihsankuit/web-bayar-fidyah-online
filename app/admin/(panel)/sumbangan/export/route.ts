@@ -5,6 +5,7 @@ import { formatQadaBreakdown } from "@/lib/ramadan";
 import { createClient } from "@/lib/supabase/server";
 import { getCategory } from "@/lib/fidyah";
 import { formatDate } from "@/lib/utils";
+import { fbclidFromFbc } from "@/lib/tracking/facebook";
 import type { Donation, DonationStatus } from "@/lib/database.types";
 
 const HEADERS = [
@@ -31,6 +32,9 @@ const HEADERS = [
   "GCLID",
   "GBRAID",
   "WBRAID",
+  "FBCLID",
+  "FBC",
+  "FBP",
   "Mesej",
 ];
 
@@ -64,6 +68,9 @@ function toRow(d: Donation): string {
     d.gclid ?? "",
     d.gbraid ?? "",
     d.wbraid ?? "",
+    fbclidFromFbc(d.fbc),
+    d.fbc ?? "",
+    d.fbp ?? "",
     d.message ?? "",
   ]
     .map(csvCell)
