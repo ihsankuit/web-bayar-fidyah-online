@@ -73,6 +73,21 @@ export interface ClickIds {
   gclid: string;
   gbraid: string;
   wbraid: string;
+  /** When the click was seen (ms). 0 = unknown. */
+  gclidAt?: number;
+}
+
+/**
+ * Click ids older than this are dropped. Google Ads stops accepting a click
+ * for conversion import after about 90 days, and Meta's own `_fbc` cookie
+ * lasts 90 days, so an older id would only mislabel a later, unrelated visit.
+ */
+export const CLICK_ID_TTL_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+/** Whether a click seen at `at` (ms) is still within the window. */
+export function isClickFresh(at: number, now: number = Date.now()): boolean {
+  return at > 0 && now - at <= CLICK_ID_TTL_DAYS * DAY_MS;
 }
 
 const CLICK_STORAGE_KEY = "fidyah_click_ids";
@@ -87,6 +102,7 @@ function parseClickIdsFromSearch(search: string): ClickIds | null {
     gclid: params.get("gclid") ?? "",
     gbraid: params.get("gbraid") ?? "",
     wbraid: params.get("wbraid") ?? "",
+    gclidAt: Date.now(),
   };
 }
 
@@ -103,13 +119,26 @@ export function captureClickIds(): void {
   }
 }
 
-/** Read the stored Google Ads click ids for this browser, if any. */
+/**
+ * Read the stored Google Ads click ids for this browser, if any and still
+ * fresh. A value saved before click times were recorded has no time: it gets
+ * one now, so it expires 90 days from today instead of never.
+ */
 export function getStoredClickIds(): ClickIds | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(CLICK_STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as ClickIds;
+    const stored = JSON.parse(raw) as ClickIds;
+    if (!stored.gclidAt) {
+      stored.gclidAt = Date.now();
+      window.localStorage.setItem(CLICK_STORAGE_KEY, JSON.stringify(stored));
+    }
+    if (!isClickFresh(stored.gclidAt)) {
+      window.localStorage.removeItem(CLICK_STORAGE_KEY);
+      return null;
+    }
+    return stored;
   } catch {
     return null;
   }
@@ -183,7 +212,12 @@ export function getStoredAttribution(): Attribution | null {
   try {
     const raw = window.localStorage.getItem(ATTRIBUTION_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as Attribution;
+    const stored = JSON.parse(raw) as Attribution;
+    // An old fbclid would only mislabel a later visit; keep the referrer.
+    if (stored.fbclid && !isClickFresh(stored.fbclidAt)) {
+      return { ...stored, fbclid: "", fbclidAt: 0 };
+    }
+    return stored;
   } catch {
     return null;
   }

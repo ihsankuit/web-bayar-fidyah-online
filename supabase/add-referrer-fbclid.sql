@@ -5,3 +5,7 @@
 alter table public.donations add column if not exists fbclid     text;
 alter table public.donations add column if not exists referrer   text;
 alter table public.donations add column if not exists first_page text;
+
+-- When each click was seen, so the later of a Google and a Meta click wins.
+alter table public.donations add column if not exists gclid_at   timestamptz;
+alter table public.donations add column if not exists fbclid_at  timestamptz;

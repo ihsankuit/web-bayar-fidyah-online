@@ -63,3 +63,18 @@ describe("parseReferrer", () => {
     expect(parseReferrer("android-app://com.google.android.gm", own)).toBe("");
   });
 });
+
+describe("trafficSource with both click ids", () => {
+  it("picks the more recent click", () => {
+    const both = { gclid: "g", fbclid: "f" };
+    expect(
+      trafficService({ ...both, gclid_at: "2026-12-01T00:00:00Z", fbclid_at: "2026-12-10T00:00:00Z" })
+    ).toBe("Meta (Facebook/Instagram)");
+    expect(
+      trafficService({ ...both, gclid_at: "2026-12-10T00:00:00Z", fbclid_at: "2026-12-01T00:00:00Z" })
+    ).toBe("Google Ads");
+  });
+  it("keeps Google Ads first when there are no times (older rows)", () => {
+    expect(trafficService({ gclid: "g", fbclid: "f" })).toBe("Google Ads");
+  });
+});
