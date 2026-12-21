@@ -76,6 +76,8 @@ export interface CreateDonationInput {
     content: string;
   };
   ads: { gclid: string; gbraid: string; wbraid: string };
+  /** Where the visitor came from; empty when unknown. */
+  attribution: { fbclid: string; referrer: string; firstPage: string };
   /** What the caller can observe about the origin of the request. */
   tracking: {
     gaClientId: string | null;
@@ -379,30 +381,55 @@ export async function createDonation(
       landing_url: input.tracking.landingUrl,
   };
 
-  // Only a lewat qada' order names the new column, so every other kind of
-  // donation is untouched by it — it cannot fail a payment that has no
-  // breakdown to store.
-  const firstAttempt: Record<string, unknown> = qada
-    ? { ...row, qada_breakdown: qada.breakdown }
-    : row;
+  // Columns that ship ahead of their migration (supabase/add-qada-breakdown.sql
+  // and supabase/add-referrer-fbclid.sql). A payment is not worth losing over
+  // missing bookkeeping, so each is dropped and the insert retried if the
+  // table does not have it yet. Only the orders that need a column name it.
+  const ATTRIBUTION_COLUMNS = ["fbclid", "referrer", "first_page"] as const;
+  const attributionRow = {
+    fbclid: input.attribution.fbclid || null,
+    referrer: input.attribution.referrer || null,
+    first_page: input.attribution.firstPage || null,
+  };
+
+  let attempt: Record<string, unknown> = {
+    ...row,
+    ...attributionRow,
+    ...(qada ? { qada_breakdown: qada.breakdown } : {}),
+  };
   let { data: donation, error: insertError } = await supabase
     .from("donations")
-    .insert(firstAttempt)
+    .insert(attempt)
     .select()
     .single<Donation>();
 
-  // The code can go live before supabase/add-qada-breakdown.sql is run. A
-  // payment is not worth losing over missing bookkeeping, so retry without
-  // the column and put the working in the note instead, where it is still
-  // readable. The warning says what to do about it.
+  const missingAttribution = ATTRIBUTION_COLUMNS.find((c) =>
+    isMissingColumnError(insertError, c)
+  );
+  if (missingAttribution) {
+    console.warn(
+      `[create-donation] ${missingAttribution} column is missing — run supabase/add-referrer-fbclid.sql. Saving the payment without referrer data.`
+    );
+    attempt = { ...attempt };
+    for (const c of ATTRIBUTION_COLUMNS) delete attempt[c];
+    ({ data: donation, error: insertError } = await supabase
+      .from("donations")
+      .insert(attempt)
+      .select()
+      .single<Donation>());
+  }
+
+  // The working goes in the note instead, where it is still readable.
   if (qada && isMissingColumnError(insertError, "qada_breakdown")) {
     console.warn(
       "[create-donation] qada_breakdown column is missing — run supabase/add-qada-breakdown.sql. Storing the working in the note instead."
     );
+    const { qada_breakdown: _omit, ...withoutBreakdown } = attempt;
+    void _omit;
     ({ data: donation, error: insertError } = await supabase
       .from("donations")
       .insert({
-        ...row,
+        ...withoutBreakdown,
         message: [qada.note, input.message].filter(Boolean).join("\n"),
       })
       .select()

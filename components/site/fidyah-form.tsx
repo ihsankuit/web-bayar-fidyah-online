@@ -55,7 +55,11 @@ import {
 } from "@/lib/ramadan";
 import { formatMYR } from "@/lib/utils";
 import { AnimatedNumber } from "@/components/ui/animated-number";
-import { getStoredUtm, getStoredClickIds } from "@/lib/utm";
+import {
+  getStoredUtm,
+  getStoredClickIds,
+  getStoredAttribution,
+} from "@/lib/utm";
 import type { PaymentMethod, UpsellSettings } from "@/lib/database.types";
 
 
@@ -219,6 +223,7 @@ export function FidyahForm({
     try {
       const utm = getStoredUtm();
       const clickIds = getStoredClickIds();
+      const attribution = getStoredAttribution();
       const res = await fetch("/api/fidyah/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -252,6 +257,7 @@ export function FidyahForm({
             : undefined,
           ...(utm ?? {}),
           ...(clickIds ?? {}),
+          ...(attribution ?? {}),
         }),
       });
       const data = await res.json();
