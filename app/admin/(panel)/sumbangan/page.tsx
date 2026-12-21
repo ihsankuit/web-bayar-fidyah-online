@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { trafficSource } from "@/lib/traffic-source";
 import { isKaffarahCategory } from "@/lib/kaffarah";
 import { formatQadaBreakdown } from "@/lib/ramadan";
 import { Download, RefreshCw, Send } from "lucide-react";
@@ -338,7 +339,16 @@ export default async function SumbanganPage({
                           )}
                         </div>
                       ) : (
-                        <span className="text-muted-foreground">Direct</span>
+                        <div>
+                          <div className="text-muted-foreground">
+                            {trafficSource(d)}
+                          </div>
+                          {d.referrer && (
+                            <div className="text-xs text-muted-foreground">
+                              {d.referrer.replace(/^https?:\/\/(www\.)?/, "")}
+                            </div>
+                          )}
+                        </div>
                       )}
                     </TableCell>
                     <TableCell>
