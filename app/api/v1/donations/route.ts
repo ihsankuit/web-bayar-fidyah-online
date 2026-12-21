@@ -223,8 +223,8 @@ export async function POST(request: Request) {
       term: input.utm_term,
       content: input.utm_content,
     },
-    ads: { gclid: "", gbraid: "", wbraid: "" },
-    attribution: { fbclid: "", referrer: "", firstPage: "" },
+    ads: { gclid: "", gbraid: "", wbraid: "", gclidAt: 0 },
+    attribution: { fbclid: "", fbclidAt: 0, referrer: "", firstPage: "" },
     tracking: {
       // No browser, so no advertising cookies. The server-side conversion
       // still matches on the hashed email, phone and name.

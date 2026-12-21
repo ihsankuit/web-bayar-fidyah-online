@@ -52,6 +52,7 @@ const schema = z.object({
   gclid: z.string().trim().max(300).optional().default(""),
   gbraid: z.string().trim().max(300).optional().default(""),
   wbraid: z.string().trim().max(300).optional().default(""),
+  gclidAt: z.number().int().nonnegative().optional().default(0),
   // Where the visitor came from, for payments with no UTM.
   fbclid: z.string().trim().max(500).optional().default(""),
   fbclidAt: z.number().int().nonnegative().optional().default(0),
@@ -128,9 +129,15 @@ export async function POST(request: Request) {
       term: input.utm_term,
       content: input.utm_content,
     },
-    ads: { gclid: input.gclid, gbraid: input.gbraid, wbraid: input.wbraid },
+    ads: {
+      gclid: input.gclid,
+      gbraid: input.gbraid,
+      wbraid: input.wbraid,
+      gclidAt: input.gclidAt,
+    },
     attribution: {
       fbclid: input.fbclid,
+      fbclidAt: input.fbclidAt,
       referrer: input.referrer,
       firstPage: input.firstPage,
     },

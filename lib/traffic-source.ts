@@ -11,6 +11,9 @@ export interface SourceInput {
   wbraid: string | null;
   fbclid: string | null;
   fbc: string | null;
+  /** When each click was seen (ISO). Used to pick the latest when both exist. */
+  gclid_at?: string | null;
+  fbclid_at?: string | null;
   referrer: string | null;
   payment_method: string;
 }
@@ -46,8 +49,17 @@ export function sourceFromReferrer(referrer: string | null): string | null {
 
 export function trafficSource(d: SourceInput): string {
   if (d.utm_source) return d.utm_source;
-  if (d.gclid || d.gbraid || d.wbraid) return "Google Ads";
-  if (d.fbclid || d.fbc) return "Meta (Facebook/Instagram)";
+  const google = Boolean(d.gclid || d.gbraid || d.wbraid);
+  const meta = Boolean(d.fbclid || d.fbc);
+  if (google && meta) {
+    // Both clicks are on record: the more recent one is the likelier source.
+    // Without times (older rows) Google Ads wins, as it always did.
+    const g = d.gclid_at ? Date.parse(d.gclid_at) : 0;
+    const m = d.fbclid_at ? Date.parse(d.fbclid_at) : 0;
+    return m > g ? "Meta (Facebook/Instagram)" : "Google Ads";
+  }
+  if (google) return "Google Ads";
+  if (meta) return "Meta (Facebook/Instagram)";
   const fromReferrer = sourceFromReferrer(d.referrer);
   if (fromReferrer) return fromReferrer;
   // Manual, bank-transfer and API payments are entered without a browser, so

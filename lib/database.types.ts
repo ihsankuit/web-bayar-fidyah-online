@@ -56,6 +56,9 @@ export interface Donation {
   fbclid: string | null;
   referrer: string | null;
   first_page: string | null;
+  /** When the Google / Meta click was seen in the browser, for picking the latest touch. */
+  gclid_at: string | null;
+  fbclid_at: string | null;
   /** Upsell campaign accepted at checkout (combined into the same payment). */
   upsell_accepted: boolean;
   upsell_title: string | null;

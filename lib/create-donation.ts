@@ -75,9 +75,14 @@ export interface CreateDonationInput {
     term: string;
     content: string;
   };
-  ads: { gclid: string; gbraid: string; wbraid: string };
+  ads: { gclid: string; gbraid: string; wbraid: string; gclidAt: number };
   /** Where the visitor came from; empty when unknown. */
-  attribution: { fbclid: string; referrer: string; firstPage: string };
+  attribution: {
+    fbclid: string;
+    fbclidAt: number;
+    referrer: string;
+    firstPage: string;
+  };
   /** What the caller can observe about the origin of the request. */
   tracking: {
     gaClientId: string | null;
@@ -385,11 +390,20 @@ export async function createDonation(
   // and supabase/add-referrer-fbclid.sql). A payment is not worth losing over
   // missing bookkeeping, so each is dropped and the insert retried if the
   // table does not have it yet. Only the orders that need a column name it.
-  const ATTRIBUTION_COLUMNS = ["fbclid", "referrer", "first_page"] as const;
+  const ATTRIBUTION_COLUMNS = [
+    "fbclid",
+    "referrer",
+    "first_page",
+    "gclid_at",
+    "fbclid_at",
+  ] as const;
+  const atIso = (ms: number) => (ms > 0 ? new Date(ms).toISOString() : null);
   const attributionRow = {
     fbclid: input.attribution.fbclid || null,
     referrer: input.attribution.referrer || null,
     first_page: input.attribution.firstPage || null,
+    gclid_at: input.ads.gclid || input.ads.gbraid || input.ads.wbraid ? atIso(input.ads.gclidAt) : null,
+    fbclid_at: input.attribution.fbclid ? atIso(input.attribution.fbclidAt) : null,
   };
 
   let attempt: Record<string, unknown> = {
