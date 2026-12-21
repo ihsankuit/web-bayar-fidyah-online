@@ -114,3 +114,77 @@ export function getStoredClickIds(): ClickIds | null {
     return null;
   }
 }
+
+/**
+ * Where the visitor came from, for payments that carry no UTM: the external
+ * page they arrived from, the page they landed on, and Meta's `fbclid`.
+ * Last-touch like UTM: a fresh external arrival replaces the stored one, an
+ * internal click does not.
+ */
+export interface Attribution {
+  fbclid: string;
+  /** When the fbclid was seen (ms), needed to build a Meta `_fbc` value. */
+  fbclidAt: number;
+  referrer: string;
+  firstPage: string;
+}
+
+const ATTRIBUTION_KEY = "fidyah_attribution";
+
+/** Hosts that are part of paying, not a source of visitors. */
+const IGNORED_REFERRER_HOSTS = /(^|\.)(chip-in\.asia|billplz\.com|bayarcash\.com)$/i;
+
+/**
+ * The external page a visitor arrived from, as origin + path (no query: a
+ * search results page can carry what the person typed). Empty for no
+ * referrer, our own pages, and the payment gateway the payer returns from.
+ */
+export function parseReferrer(referrer: string, ownHost: string): string {
+  if (!referrer) return "";
+  let url: URL;
+  try {
+    url = new URL(referrer);
+  } catch {
+    return "";
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+  const host = url.hostname.toLowerCase();
+  const own = ownHost.toLowerCase().replace(/^www\./, "");
+  if (host.replace(/^www\./, "") === own) return "";
+  if (IGNORED_REFERRER_HOSTS.test(host)) return "";
+  return `${url.origin}${url.pathname}`.slice(0, 200);
+}
+
+/** Capture the referrer, landing page and fbclid for this visit, if it is a new touch. */
+export function captureAttribution(): void {
+  if (typeof window === "undefined") return;
+  const params = new URLSearchParams(window.location.search);
+  const fbclid = params.get("fbclid") ?? "";
+  const referrer = parseReferrer(document.referrer, window.location.hostname);
+  const isNewTouch = Boolean(fbclid || referrer);
+  if (!isNewTouch) return;
+
+  const previous = getStoredAttribution();
+  const next: Attribution = {
+    fbclid: fbclid || previous?.fbclid || "",
+    fbclidAt: fbclid ? Date.now() : previous?.fbclidAt || 0,
+    referrer,
+    firstPage: window.location.pathname.slice(0, 200),
+  };
+  try {
+    window.localStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(next));
+  } catch {
+    // localStorage unavailable (private mode, disabled storage, etc).
+  }
+}
+
+export function getStoredAttribution(): Attribution | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(ATTRIBUTION_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as Attribution;
+  } catch {
+    return null;
+  }
+}

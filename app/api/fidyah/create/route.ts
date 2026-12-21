@@ -52,6 +52,11 @@ const schema = z.object({
   gclid: z.string().trim().max(300).optional().default(""),
   gbraid: z.string().trim().max(300).optional().default(""),
   wbraid: z.string().trim().max(300).optional().default(""),
+  // Where the visitor came from, for payments with no UTM.
+  fbclid: z.string().trim().max(500).optional().default(""),
+  fbclidAt: z.number().int().nonnegative().optional().default(0),
+  referrer: z.string().trim().max(300).optional().default(""),
+  firstPage: z.string().trim().max(300).optional().default(""),
 });
 
 /**
@@ -124,10 +129,22 @@ export async function POST(request: Request) {
       content: input.utm_content,
     },
     ads: { gclid: input.gclid, gbraid: input.gbraid, wbraid: input.wbraid },
+    attribution: {
+      fbclid: input.fbclid,
+      referrer: input.referrer,
+      firstPage: input.firstPage,
+    },
     tracking: {
       gaClientId: parseGaClientId(cookies["_ga"]),
       fbp: cookies["_fbp"] || null,
-      fbc: cookies["_fbc"] || null,
+      // Meta sets _fbc itself when its pixel loads. When it did not (pixel
+      // blocked or slow), build the same value from the captured fbclid so
+      // the click can still be matched.
+      fbc:
+        cookies["_fbc"] ||
+        (input.fbclid
+          ? `fb.1.${input.fbclidAt || Date.now()}.${input.fbclid}`
+          : null),
       clientIp: clientIp(request),
       userAgent: request.headers.get("user-agent") || null,
       landingUrl: request.headers.get("referer") || null,

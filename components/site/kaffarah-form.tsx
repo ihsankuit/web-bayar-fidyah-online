@@ -22,7 +22,11 @@ import {
   type KaffarahKindId,
 } from "@/lib/kaffarah";
 import { cn, formatMYR } from "@/lib/utils";
-import { getStoredClickIds, getStoredUtm } from "@/lib/utm";
+import {
+  getStoredAttribution,
+  getStoredClickIds,
+  getStoredUtm,
+} from "@/lib/utm";
 
 /**
  * Pay a kaffarah by card/FPX/QR (CHIP).
@@ -96,6 +100,7 @@ export function KaffarahForm({ rateSen }: { rateSen: number }) {
           upsellAccepted: false,
           ...(getStoredUtm() ?? {}),
           ...(getStoredClickIds() ?? {}),
+          ...(getStoredAttribution() ?? {}),
         }),
       });
       const data = await res.json();

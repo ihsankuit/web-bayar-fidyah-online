@@ -52,6 +52,10 @@ export interface Donation {
   /** Set once the server-side GA4/Facebook conversion has been fired. */
   conversion_sent_at: string | null;
   landing_url: string | null;
+  /** Meta click id, and where the visitor came from (external page / first page on our site). */
+  fbclid: string | null;
+  referrer: string | null;
+  first_page: string | null;
   /** Upsell campaign accepted at checkout (combined into the same payment). */
   upsell_accepted: boolean;
   upsell_title: string | null;
