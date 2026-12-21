@@ -61,6 +61,10 @@ export async function settleDonationByReference(
     // it won't double-count against the /status fire.
     after(() => sendServerConversion(donation));
     after(() => emitDonationEvent("donation.paid", donation));
+  } else if (!paid && existing.status !== "failed") {
+    // Only emit on the first transition into "failed" — CHIP can post more
+    // than one terminal-failure callback for the same purchase.
+    after(() => emitDonationEvent("donation.failed", donation));
   }
 
   return donation;

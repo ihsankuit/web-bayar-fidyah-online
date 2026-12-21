@@ -40,6 +40,7 @@ const HEADERS = [
   "Halaman Pertama",
   "Sumber (anggaran)",
   "Mesej",
+  "IP Address",
 ];
 
 function csvCell(value: string): string {
@@ -79,6 +80,7 @@ function toRow(d: Donation): string {
     d.first_page ?? "",
     trafficSource(d),
     d.message ?? "",
+    d.client_ip ?? "",
   ]
     .map(csvCell)
     .join(",");

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emitDonationEvent } from "@/lib/webhooks";
@@ -76,6 +76,16 @@ export async function GET(request: Request) {
       action: "donation.auto_expire",
       details: { chip: chipCount, manual: manualCount },
     });
+
+    // Let the follow-up automation (e.g. n8n) know so it can nudge the payer
+    // to retry — fired after the response so a slow receiver never delays cron.
+    const expired = [
+      ...((expiredChip ?? []) as Donation[]),
+      ...((expiredManual ?? []) as Donation[]),
+    ];
+    after(() =>
+      Promise.all(expired.map((d) => emitDonationEvent("donation.failed", d)))
+    );
   }
 
   return NextResponse.json({ ok: true, expired: { chip: chipCount, manual: manualCount } });
