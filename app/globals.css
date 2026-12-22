@@ -143,3 +143,19 @@
       transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
+
+/* Scrolling notice bar — see components/site/ramadan-countdown.tsx. The text
+   is rendered twice, so sliding by half its width loops seamlessly. Still for
+   reduced motion, and paused while the visitor is pointing at it. */
+@media (prefers-reduced-motion: no-preference) {
+  .ramadan-marquee {
+    animation: ramadan-marquee 45s linear infinite;
+  }
+  .ramadan-marquee-wrap:hover .ramadan-marquee {
+    animation-play-state: paused;
+  }
+  @keyframes ramadan-marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+}

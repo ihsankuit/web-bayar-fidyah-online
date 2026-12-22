@@ -264,14 +264,14 @@ export default async function HomePage() {
           __html: JSON.stringify(howToJsonLd).replace(/</g, "\\u003c"),
         }}
       />
+      <RamadanCountdown
+        startKeys={ramadanStartKeys}
+        serverTodayKey={malaysiaTodayKey()}
+        startLabel={formatCalendarDate(nextRamadanInfo.start)}
+      />
       <Navbar />
       <SocialProofNotification items={socialProof} />
       <main className="flex-1">
-        <RamadanCountdown
-          startKeys={ramadanStartKeys}
-          serverTodayKey={malaysiaTodayKey()}
-          startLabel={formatCalendarDate(nextRamadanInfo.start)}
-        />
         {/* Hero */}
         <section className="relative overflow-hidden">
           {content.hero_image_url && (
