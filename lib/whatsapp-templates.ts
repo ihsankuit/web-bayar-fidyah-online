@@ -1,15 +1,17 @@
 import type { Donation } from "@/lib/database.types";
 import { getCategory } from "@/lib/fidyah";
+import { SITE_URL } from "@/lib/site-url";
 import { formatDateOnly } from "@/lib/utils";
 
 /**
  * The two WhatsApp messages the site sends to a payer, as official-API
  * templates. An official number may only start a conversation with a template
  * Meta has approved, so the wording lives in the template (created in
- * Murpati/Meta) and the site only fills in the blanks, in order.
+ * Murpati) and the site only fills in the blanks, in order.
  *
- * Both templates carry a website button whose address ends in `{{1}}`; the
- * donation reference is that suffix.
+ * The link is a blank in the body, not a button: Murpati's send-template
+ * endpoint takes body values and a media header, and has no field for a
+ * button's address.
  */
 
 export interface TemplateRef {
@@ -21,25 +23,28 @@ export interface TemplateMessage {
   template: TemplateRef;
   /** Values for {{1}}, {{2}}… in the body, in order. */
   body: string[];
-  /** The end of the button's web address (the donation reference). */
-  buttonSuffix: string;
+  /**
+   * Names this exact message. Sending the same key twice sends once, so a
+   * retry after a dropped connection cannot message (and bill) a payer twice.
+   */
+  idempotencyKey: string;
 }
 
 /**
  * Body: {{1}} name, {{2}} reference, {{3}} category, {{4}} amount (RM, no
- * prefix), {{5}} date. Button: /resit/{{1}}.
+ * prefix), {{5}} date, {{6}} receipt link.
  */
 export const RECEIPT_TEMPLATE: TemplateRef = {
-  name: "resit_pembayaran_fidyah",
+  name: "resit_fidyah_pautan",
   language: "ms",
 };
 
 /**
- * Body: {{1}} name, {{2}} reference, {{3}} amount (RM, no prefix).
- * Button: /bayar/{{1}}.
+ * Body: {{1}} name, {{2}} reference, {{3}} amount (RM, no prefix),
+ * {{4}} payment link.
  */
 export const REMINDER_TEMPLATE: TemplateRef = {
-  name: "peringatan_bayaran_fidyah",
+  name: "peringatan_fidyah_pautan",
   language: "ms",
 };
 
@@ -70,6 +75,11 @@ type DonationFields = Pick<
 
 const ringgit = (sen: number) => (sen / 100).toFixed(2);
 
+/** Letters, digits, dot, dash, underscore and colon only, as Murpati requires. */
+function keyPart(value: string): string {
+  return value.replace(/[^A-Za-z0-9._:-]/g, "-");
+}
+
 export function receiptMessage(d: DonationFields): TemplateMessage {
   return {
     template: RECEIPT_TEMPLATE,
@@ -79,15 +89,26 @@ export function receiptMessage(d: DonationFields): TemplateMessage {
       cleanParam(getCategory(d.category)?.title ?? d.category),
       ringgit(d.amount_sen),
       formatDateOnly(d.paid_at ?? d.created_at),
+      `${SITE_URL}/resit/${encodeURIComponent(d.reference)}`,
     ],
-    buttonSuffix: d.reference,
+    idempotencyKey: `resit-${keyPart(d.reference)}`,
   };
 }
 
-export function reminderMessage(d: DonationFields): TemplateMessage {
+/**
+ * @param attempt Which reminder this is for the payer (1, 2, 3…). Each one
+ *   gets its own key, so a second reminder is sent while a retry of the same
+ *   one is not repeated.
+ */
+export function reminderMessage(d: DonationFields, attempt: number): TemplateMessage {
   return {
     template: REMINDER_TEMPLATE,
-    body: [cleanParam(d.payer_name), cleanParam(d.reference), ringgit(d.amount_sen)],
-    buttonSuffix: d.reference,
+    body: [
+      cleanParam(d.payer_name),
+      cleanParam(d.reference),
+      ringgit(d.amount_sen),
+      `${SITE_URL}/bayar/${encodeURIComponent(d.reference)}`,
+    ],
+    idempotencyKey: `peringatan-${keyPart(d.reference)}-${attempt}`,
   };
 }

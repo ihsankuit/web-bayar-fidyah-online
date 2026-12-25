@@ -6,10 +6,11 @@ import {
   getMurpatiSettings,
   isMurpatiSessionConnected,
   normalizeMalaysianPhone,
+  isOfficialSession,
   sendMurpatiMedia,
+  sendMurpatiTemplate,
   sendMurpatiText,
 } from "@/lib/murpati";
-import { getOfficialWhatsApp, sendOfficialTemplate } from "@/lib/whatsapp-official";
 import { receiptMessage } from "@/lib/whatsapp-templates";
 import { SITE_URL } from "@/lib/site-url";
 
@@ -101,25 +102,24 @@ export async function sendPaymentSuccessWhatsApp(
     const phone = normalizeMalaysianPhone(donation.payer_phone ?? "");
     if (!phone) return;
 
-    // Official WhatsApp number: the receipt goes out as the approved
-    // template (with a button to the PDF), not as free text.
-    const official = getOfficialWhatsApp();
-    if (official) {
-      const result = await sendOfficialTemplate(
-        official,
-        phone,
-        receiptMessage(donation)
-      );
-      if (!result.ok) {
-        console.error("[notifications] WhatsApp receipt failed:", result.error);
-      }
-      return;
-    }
-
     const murpati = await getMurpatiSettings();
     if (!murpati.apiKey || !murpati.sessionId) return;
     if (!(await isMurpatiSessionConnected(murpati))) {
       console.warn("[notifications] Murpati not connected — skipping WhatsApp.");
+      return;
+    }
+
+    // Official number: the receipt goes out as the approved template, with
+    // its link in the message, not as free text with a PDF attached.
+    if (isOfficialSession(murpati)) {
+      const sent = await sendMurpatiTemplate(
+        murpati,
+        phone,
+        receiptMessage(donation)
+      );
+      if (!sent.ok) {
+        console.error("[notifications] WhatsApp receipt failed:", sent.error);
+      }
       return;
     }
 

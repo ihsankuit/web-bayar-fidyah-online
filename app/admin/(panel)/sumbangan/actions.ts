@@ -20,9 +20,10 @@ import {
   getMurpatiSettings,
   isMurpatiSessionConnected,
   normalizeMalaysianPhone,
+  isOfficialSession,
+  sendMurpatiTemplate,
   sendMurpatiText,
 } from "@/lib/murpati";
-import { getOfficialWhatsApp, sendOfficialTemplate } from "@/lib/whatsapp-official";
 import { reminderMessage } from "@/lib/whatsapp-templates";
 import type { Donation } from "@/lib/database.types";
 
@@ -154,22 +155,22 @@ export async function sendFollowUp(
     const phone = normalizeMalaysianPhone(donation.payer_phone ?? "");
     if (!phone) {
       failed.push("WhatsApp (tiada no. telefon sah)");
-    } else if (getOfficialWhatsApp()) {
-      // Official number: only the approved reminder template can be sent, so
-      // the text the admin sees in the dialog is not what goes out here.
-      const result = await sendOfficialTemplate(
-        getOfficialWhatsApp()!,
-        phone,
-        reminderMessage(donation)
-      );
-      if (result.ok) sent.push("WhatsApp");
-      else failed.push(`WhatsApp (${result.error})`);
     } else {
       const settings = await getMurpatiSettings();
       if (!settings.apiKey || !settings.sessionId) {
         failed.push("WhatsApp (Murpati belum disediakan di Integrasi)");
       } else if (!(await isMurpatiSessionConnected(settings))) {
         failed.push("WhatsApp (peranti Murpati tidak disambung)");
+      } else if (isOfficialSession(settings)) {
+        // Official number: only the approved reminder template can be sent,
+        // so the text in the dialog is not what goes out here.
+        const result = await sendMurpatiTemplate(
+          settings,
+          phone,
+          reminderMessage(donation, (donation.followup_count ?? 0) + 1)
+        );
+        if (result.ok) sent.push("WhatsApp");
+        else failed.push(`WhatsApp (${result.error})`);
       } else {
         const message = applyFollowUpVariables(
           ((formData.get("whatsapp_message") as string) || "").trim(),

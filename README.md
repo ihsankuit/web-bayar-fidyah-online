@@ -243,25 +243,26 @@ yang dipilih, melalui WhatsApp (guna [Murpati](https://murpati.com)).
 ### WhatsApp rasmi (resit dan peringatan bayaran)
 
 Nombor WhatsApp Business rasmi hanya boleh memulakan perbualan dengan **templat
-yang diluluskan Meta**. Apabila dua env var ini diset, resit pembayaran dan
-peringatan bayaran dihantar sebagai templat melalui WhatsApp Cloud API, bukan
-sesi QR Murpati. Tanpa kedua-duanya, tiada apa yang berubah.
+yang diluluskan Meta**. Untuk beralih, isi **Session ID** di Admin > Integrasi
+dengan ID nombor rasmi anda (bermula `official:`, contoh `official:601113190312`,
+dari Murpati > Devices). Dengan itu resit pembayaran dan peringatan bayaran
+dihantar sebagai templat melalui `POST /v1/messages/send-template` Murpati.
+Session ID `sess_...` (QR) terus menghantar teks bebas seperti dahulu.
 
-- `WHATSAPP_PHONE_NUMBER_ID`: ID nombor penghantar (bukan nombor telefon).
-- `WHATSAPP_ACCESS_TOKEN`: token kekal dengan kebenaran `whatsapp_business_messaging`.
-- `WHATSAPP_API_VERSION`: pilihan, lalai `v21.0`.
+Pautan resit dan pautan bayaran berada dalam **badan** mesej sebagai pembolehubah,
+kerana endpoint itu tiada medan untuk alamat butang. Templat (bahasa `ms`,
+kategori UTILITY; pembolehubah mengikut turutan):
 
-Templat yang diperlukan (bahasa `ms`, kategori UTILITY; pembolehubah mengikut
-turutan, butang web berakhir dengan `{{1}}` iaitu no. rujukan):
+| Nama | Badan |
+|---|---|
+| `resit_fidyah_pautan` | {{1}} nama, {{2}} rujukan, {{3}} kategori, {{4}} jumlah (RM), {{5}} tarikh, {{6}} pautan resit |
+| `peringatan_fidyah_pautan` | {{1}} nama, {{2}} rujukan, {{3}} jumlah (RM), {{4}} pautan bayaran |
 
-| Nama | Badan | Butang |
-|---|---|---|
-| `resit_pembayaran_fidyah` | {{1}} nama, {{2}} rujukan, {{3}} kategori, {{4}} jumlah (RM), {{5}} tarikh | `/resit/{{1}}` |
-| `peringatan_bayaran_fidyah` | {{1}} nama, {{2}} rujukan, {{3}} jumlah (RM) | `/bayar/{{1}}` |
-
-Kod yang membina nilai ada dalam `lib/whatsapp-templates.ts`; satu-satunya
-fungsi yang berhubung dengan rangkaian ialah `sendOfficialTemplate` dalam
-`lib/whatsapp-official.ts`.
+Setiap penghantaran membawa `Idempotency-Key` (`resit-<rujukan>` dan
+`peringatan-<rujukan>-<nombor susulan>`), jadi percubaan semula tidak
+menghantar, dan tidak mengenakan bayaran, dua kali. Respons 202 (mungkin sudah
+dihantar) dianggap berjaya dan tidak diulang. Kod pembinaan nilai ada dalam
+`lib/whatsapp-templates.ts` dan penghantaran dalam `lib/murpati.ts`.
 
 Penerima boleh datang daripada dua sumber, digabung dan ditapis bertindih
 mengikut no. telefon:

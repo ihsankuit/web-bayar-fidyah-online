@@ -77,7 +77,7 @@ export function MurpatiSettingsForm({
                 id="murpati_session_id"
                 name="murpati_session_id"
                 defaultValue={sessionId}
-                placeholder="sess_..."
+                placeholder="sess_... atau official:601..."
               />
             </div>
           </div>
