@@ -140,3 +140,20 @@ describe("readAgihanParams", () => {
     expect(bad.ok).toBe(false);
   });
 });
+
+import { isTimeoutError } from "./murpati";
+
+describe("isTimeoutError", () => {
+  it("recognises the abort fetch throws on timeout", () => {
+    const t = new Error("The operation was aborted due to timeout");
+    t.name = "TimeoutError";
+    expect(isTimeoutError(t)).toBe(true);
+    const a = new Error("aborted");
+    a.name = "AbortError";
+    expect(isTimeoutError(a)).toBe(true);
+  });
+  it("ignores other errors", () => {
+    expect(isTimeoutError(new Error("HTTP 500"))).toBe(false);
+    expect(isTimeoutError("nope")).toBe(false);
+  });
+});
