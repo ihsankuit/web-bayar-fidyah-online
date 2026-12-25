@@ -18,6 +18,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { AgihanTemplate, FidyahDistribution } from "@/lib/database.types";
 import { formatDate, formatDateOnly } from "@/lib/utils";
 import { AgihanForm } from "@/components/admin/agihan-form";
+import { getMurpatiSettings, isOfficialSession } from "@/lib/murpati";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,7 @@ export default async function AgihanPage() {
       .order("created_at", { ascending: false }),
   ]);
 
+  const officialWhatsapp = isOfficialSession(await getMurpatiSettings());
   const history = (data as FidyahDistribution[]) ?? [];
   const templates = (templateRows as AgihanTemplate[]) ?? [];
 
@@ -48,7 +50,7 @@ export default async function AgihanPage() {
         </p>
       </div>
 
-      <AgihanForm templates={templates} />
+      <AgihanForm templates={templates} officialWhatsapp={officialWhatsapp} />
 
       <Card>
         <CardHeader>

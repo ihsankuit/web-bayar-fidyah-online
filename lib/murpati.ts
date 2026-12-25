@@ -10,6 +10,12 @@ import type { TemplateMessage } from "@/lib/whatsapp-templates";
 
 const MURPATI_BASE_URL = "https://api.murpati.com/v1";
 const MURPATI_TIMEOUT_MS = 10_000;
+/**
+ * A template send waits on Meta, and an official number can take well over
+ * ten seconds to answer. Giving up early is not harmless: the message may
+ * already be on its way (and billed) while the site reports a failure.
+ */
+const MURPATI_TEMPLATE_TIMEOUT_MS = 40_000;
 
 export interface MurpatiSettings {
   apiKey: string;
@@ -68,7 +74,8 @@ export function normalizeMalaysianPhone(raw: string): string | null {
 async function murpatiFetch(
   path: string,
   apiKey: string,
-  init?: RequestInit
+  init?: RequestInit,
+  timeoutMs: number = MURPATI_TIMEOUT_MS
 ): Promise<Response> {
   return fetch(`${MURPATI_BASE_URL}${path}`, {
     ...init,
@@ -77,7 +84,7 @@ async function murpatiFetch(
       "Content-Type": "application/json",
       ...(init?.headers ?? {}),
     },
-    signal: AbortSignal.timeout(MURPATI_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 }
 
@@ -105,7 +112,24 @@ export async function isMurpatiSessionConnected(
 export interface MurpatiSendResult {
   ok: boolean;
   error?: string;
+  /**
+   * No answer arrived, so the message may or may not have been sent. Do not
+   * treat it as a plain failure: check the payer's WhatsApp before sending
+   * again.
+   */
+  uncertain?: boolean;
 }
+
+/** True for the error fetch throws when a request is aborted by its timeout. */
+export function isTimeoutError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err.name === "TimeoutError" || err.name === "AbortError")
+  );
+}
+
+export const UNCERTAIN_SEND_MESSAGE =
+  "Murpati tidak menjawab dalam masa yang ditetapkan. Mesej mungkin sudah sampai: semak WhatsApp pembayar sebelum menghantar semula.";
 
 /** Sends a text-only WhatsApp message. */
 export async function sendMurpatiText(
@@ -198,15 +222,23 @@ export async function sendMurpatiTemplate(
   msg: TemplateMessage
 ): Promise<MurpatiSendResult> {
   try {
-    const res = await murpatiFetch("/messages/send-template", settings.apiKey, {
-      method: "POST",
-      headers: { "Idempotency-Key": msg.idempotencyKey },
-      body: JSON.stringify(buildSendTemplateBody(settings.sessionId, to, msg)),
-    });
+    const res = await murpatiFetch(
+      "/messages/send-template",
+      settings.apiKey,
+      {
+        method: "POST",
+        headers: { "Idempotency-Key": msg.idempotencyKey },
+        body: JSON.stringify(buildSendTemplateBody(settings.sessionId, to, msg)),
+      },
+      MURPATI_TEMPLATE_TIMEOUT_MS
+    );
     if (res.status === 200 || res.status === 202) return { ok: true };
     const data = await res.json().catch(() => ({}));
     return { ok: false, error: data.error || data.message || `HTTP ${res.status}` };
   } catch (err) {
+    if (isTimeoutError(err)) {
+      return { ok: false, uncertain: true, error: UNCERTAIN_SEND_MESSAGE };
+    }
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Ralat tidak diketahui",

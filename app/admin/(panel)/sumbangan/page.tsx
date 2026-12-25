@@ -62,6 +62,9 @@ function searchTerm(term: string) {
   return term.replace(/[%,()]/g, "");
 }
 
+// A WhatsApp template send can wait on Meta; give the follow-up action room.
+export const maxDuration = 60;
+
 export default async function SumbanganPage({
   searchParams,
 }: {

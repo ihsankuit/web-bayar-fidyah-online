@@ -105,8 +105,11 @@ function FormButtons({
 
 export function AgihanForm({
   templates,
+  officialWhatsapp = false,
 }: {
   templates: AgihanTemplate[];
+  /** True when WhatsApp goes out from the official number as a fixed template. */
+  officialWhatsapp?: boolean;
 }) {
   const [previewState, previewAction] = useActionState<PreviewState, FormData>(
     previewRecipients,
@@ -290,50 +293,101 @@ export function AgihanForm({
             </div>
           )}
 
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label htmlFor="message">Makluman Agihan</Label>
-              <div className="flex flex-wrap gap-2">
-                <EmojiPickerButton onSelect={insertAtCursor} />
-                {VARIABLE_TAGS.map(({ tag, label }) => (
-                  <Button
-                    key={tag}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    title={label}
-                    onClick={() => insertAtCursor(tag)}
-                  >
-                    {tag}
-                  </Button>
-                ))}
+          {officialWhatsapp ? (
+            <div className="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
+              <p className="text-sm text-muted-foreground">
+                WhatsApp rasmi menghantar templat tetap{" "}
+                <code className="rounded bg-muted px-1 py-0.5">
+                  makluman_agihan_fidyah
+                </code>
+                . Nama, jumlah bayaran dan tarikh bayaran diisi ikut setiap
+                pembayar. Empat butiran di bawah sama untuk semua. Gambar dan
+                senarai import tidak boleh digunakan.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="agihan_date">Tarikh agihan</Label>
+                  <Input
+                    id="agihan_date"
+                    name="agihan_date"
+                    placeholder="cth: 20 Disember 2026"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="agihan_location">Lokasi</Label>
+                  <Input
+                    id="agihan_location"
+                    name="agihan_location"
+                    placeholder="cth: Kampung Baru, Kuala Lumpur"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="agihan_amount">Jumlah agihan (RM)</Label>
+                  <Input
+                    id="agihan_amount"
+                    name="agihan_amount"
+                    inputMode="decimal"
+                    placeholder="cth: 5000"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="agihan_beneficiaries">Penerima manfaat</Label>
+                  <Input
+                    id="agihan_beneficiaries"
+                    name="agihan_beneficiaries"
+                    placeholder="cth: 50 keluarga asnaf"
+                  />
+                </div>
               </div>
             </div>
-            <Textarea
-              ref={messageRef}
-              id="message"
-              name="message"
-              required
-              rows={4}
-              placeholder="Assalamualaikum {{nama}}, agihan fidyah anda ({{jumlah}}, {{hari}} hari) telah selesai diagihkan kepada..."
-            />
-            <p className="text-xs text-muted-foreground">
-              Tag tersedia:{" "}
-              {VARIABLE_TAGS.map(({ tag, label }, i) => (
-                <span key={tag}>
-                  <code className="rounded bg-muted px-1 py-0.5">{tag}</code>{" "}
-                  ({label}){i < VARIABLE_TAGS.length - 1 ? ", " : ""}
-                </span>
-              ))}
-              {" "}— digantikan secara automatik ikut setiap pembayar semasa
-              hantar.
-            </p>
-          </div>
-
+          ) : (
+            <>
           <div className="space-y-2">
-            <Label htmlFor="image">Gambar (pilihan)</Label>
-            <Input id="image" name="image" type="file" accept="image/*" />
-          </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="message">Makluman Agihan</Label>
+                <div className="flex flex-wrap gap-2">
+                  <EmojiPickerButton onSelect={insertAtCursor} />
+                  {VARIABLE_TAGS.map(({ tag, label }) => (
+                    <Button
+                      key={tag}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      title={label}
+                      onClick={() => insertAtCursor(tag)}
+                    >
+                      {tag}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <Textarea
+                ref={messageRef}
+                id="message"
+                name="message"
+                required
+                rows={4}
+                placeholder="Assalamualaikum {{nama}}, agihan fidyah anda ({{jumlah}}, {{hari}} hari) telah selesai diagihkan kepada..."
+              />
+              <p className="text-xs text-muted-foreground">
+                Tag tersedia:{" "}
+                {VARIABLE_TAGS.map(({ tag, label }, i) => (
+                  <span key={tag}>
+                    <code className="rounded bg-muted px-1 py-0.5">{tag}</code>{" "}
+                    ({label}){i < VARIABLE_TAGS.length - 1 ? ", " : ""}
+                  </span>
+                ))}
+                {" "}— digantikan secara automatik ikut setiap pembayar semasa
+                hantar.
+              </p>
+            </div>
+  
+            <div className="space-y-2">
+              <Label htmlFor="image">Gambar (pilihan)</Label>
+              <Input id="image" name="image" type="file" accept="image/*" />
+            </div>
+            </>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="template_name">

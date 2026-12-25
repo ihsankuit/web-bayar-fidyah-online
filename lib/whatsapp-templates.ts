@@ -112,3 +112,78 @@ export function reminderMessage(d: DonationFields, attempt: number): TemplateMes
     idempotencyKey: `peringatan-${keyPart(d.reference)}-${attempt}`,
   };
 }
+
+/**
+ * Body: {{1}} name, {{2}} amount paid (RM, no prefix), {{3}} payment date,
+ * {{4}} distribution date, {{5}} location, {{6}} amount distributed (RM, no
+ * prefix), {{7}} beneficiaries.
+ */
+export const AGIHAN_TEMPLATE: TemplateRef = {
+  name: "makluman_agihan_fidyah",
+  language: "ms",
+};
+
+/** What an admin fills in once for a whole distribution. */
+export interface AgihanParams {
+  /** When it was distributed, as it should read in the message. */
+  date: string;
+  location: string;
+  /** Amount distributed in RM, e.g. "1000.00". */
+  amount: string;
+  beneficiaries: string;
+}
+
+export interface AgihanRecipientFields {
+  name: string;
+  phone: string;
+  amountSen: number;
+  /** Date of their latest payment, already formatted. */
+  paidOn: string;
+}
+
+export function agihanMessage(
+  r: AgihanRecipientFields,
+  p: AgihanParams,
+  distributionId: string
+): TemplateMessage {
+  return {
+    template: AGIHAN_TEMPLATE,
+    body: [
+      cleanParam(r.name),
+      ringgit(r.amountSen),
+      cleanParam(r.paidOn),
+      cleanParam(p.date),
+      cleanParam(p.location, 100),
+      cleanParam(p.amount),
+      cleanParam(p.beneficiaries, 100),
+    ],
+    // One distribution, one recipient, one message: a retry of the same
+    // send is recognised, a different distribution is not blocked.
+    idempotencyKey: `agihan-${keyPart(distributionId)}-${keyPart(r.phone)}`,
+  };
+}
+
+/** Reads and checks the four values from the agihan form. */
+export function readAgihanParams(
+  get: (name: string) => string
+): { ok: true; params: AgihanParams } | { ok: false; error: string } {
+  const date = get("agihan_date").trim();
+  const location = get("agihan_location").trim();
+  const beneficiaries = get("agihan_beneficiaries").trim();
+  const amountRaw = get("agihan_amount").trim().replace(/,/g, "");
+  if (!date || !location || !beneficiaries || !amountRaw) {
+    return {
+      ok: false,
+      error:
+        "Sila isi tarikh agihan, lokasi, jumlah agihan dan penerima manfaat.",
+    };
+  }
+  const amount = Number(amountRaw);
+  if (!Number.isFinite(amount) || amount < 0) {
+    return { ok: false, error: "Jumlah agihan tidak sah." };
+  }
+  return {
+    ok: true,
+    params: { date, location, beneficiaries, amount: amount.toFixed(2) },
+  };
+}

@@ -258,6 +258,14 @@ kategori UTILITY; pembolehubah mengikut turutan):
 | `resit_fidyah_pautan` | {{1}} nama, {{2}} rujukan, {{3}} kategori, {{4}} jumlah (RM), {{5}} tarikh, {{6}} pautan resit |
 | `peringatan_fidyah_pautan` | {{1}} nama, {{2}} rujukan, {{3}} jumlah (RM), {{4}} pautan bayaran |
 
+Makluman **agihan** guna templat sedia ada `makluman_agihan_fidyah` (UTILITY,
+7 pembolehubah): {{1}} nama, {{2}} jumlah bayaran (RM), {{3}} tarikh bayaran
+(bayaran terakhir pembayar), {{4}} tarikh agihan, {{5}} lokasi, {{6}} jumlah
+agihan (RM), {{7}} penerima manfaat. Empat yang terakhir diisi sekali pada
+borang Agihan dan dikongsi semua penerima. Gambar dan senarai import tidak
+digunakan dalam mod rasmi. Jalankan `supabase/add-agihan-template.sql` supaya
+penghantaran yang gagal boleh dicuba semula dari halaman sejarah.
+
 Setiap penghantaran membawa `Idempotency-Key` (`resit-<rujukan>` dan
 `peringatan-<rujukan>-<nombor susulan>`), jadi percubaan semula tidak
 menghantar, dan tidak mengenakan bayaran, dua kali. Respons 202 (mungkin sudah
