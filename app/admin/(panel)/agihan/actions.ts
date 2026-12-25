@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { formatMYR, slugify } from "@/lib/utils";
+import { formatDateOnly, formatMYR, slugify } from "@/lib/utils";
+import { isMissingColumnError } from "@/lib/db-errors";
+import {
+  agihanMessage,
+  readAgihanParams,
+  type AgihanParams,
+} from "@/lib/whatsapp-templates";
 import { getCategory } from "@/lib/fidyah";
 import { logActivity } from "@/lib/activity-log";
 import { parseContacts } from "@/lib/contacts";
@@ -14,6 +20,8 @@ import type {
 import {
   getMurpatiSettings,
   isMurpatiSessionConnected,
+  isOfficialSession,
+  sendMurpatiTemplate,
   normalizeMalaysianPhone,
   sendMurpatiMedia,
   sendMurpatiText,
@@ -43,6 +51,10 @@ interface Recipient {
   negeri: string | null;
   /** Imported contacts carry no donation figures — see applyTemplateVariables. */
   source: FidyahDistributionRecipientSource;
+  /** Date of their latest payment, formatted; null for imported contacts. */
+  paidOn?: string | null;
+  /** The raw timestamp behind paidOn, used to keep the latest. */
+  paidAt?: string | null;
 }
 
 interface RecipientResult extends Recipient {
@@ -82,8 +94,32 @@ async function sendToRecipient(
   settings: Awaited<ReturnType<typeof getMurpatiSettings>>,
   recipient: Recipient,
   message: string,
-  imageUrl: string | null
+  imageUrl: string | null,
+  /** Official number: send the approved template with these values instead. */
+  official?: { params: AgihanParams; distributionId: string }
 ): Promise<RecipientResult> {
+  if (official) {
+    const sent = await sendMurpatiTemplate(
+      settings,
+      recipient.phone,
+      agihanMessage(
+        {
+          name: recipient.name,
+          phone: recipient.phone,
+          amountSen: recipient.amountSen,
+          paidOn: recipient.paidOn ?? "-",
+        },
+        official.params,
+        official.distributionId
+      )
+    );
+    return {
+      ...recipient,
+      status: sent.ok ? "sent" : "failed",
+      error: sent.ok ? null : sent.error ?? "Ralat tidak diketahui",
+    };
+  }
+
   const personalized = applyTemplateVariables(message, recipient);
   const result = imageUrl
     ? await sendMurpatiMedia(settings, recipient.phone, imageUrl, personalized)
@@ -97,6 +133,7 @@ async function sendToRecipient(
 }
 
 interface DonationRow {
+  paid_at: string | null;
   payer_name: string;
   payer_phone: string | null;
   negeri: string | null;
@@ -118,7 +155,7 @@ async function resolveRecipients(
 ): Promise<Recipient[]> {
   const { data } = await supabase
     .from("donations")
-    .select("payer_name, payer_phone, negeri, amount_sen, days, multiplier, category")
+    .select("paid_at, payer_name, payer_phone, negeri, amount_sen, days, multiplier, category")
     .eq("status", "paid")
     .not("payer_phone", "is", null)
     .gte("paid_at", `${dateFrom}T00:00:00.000Z`)
@@ -138,6 +175,10 @@ async function resolveRecipients(
         existing.categories.push(row.category);
       }
       if (!existing.negeri && row.negeri) existing.negeri = row.negeri;
+      if (row.paid_at && (!existing.paidAt || row.paid_at > existing.paidAt)) {
+        existing.paidAt = row.paid_at;
+        existing.paidOn = formatDateOnly(row.paid_at);
+      }
     } else {
       byPhone.set(phone, {
         name: row.payer_name,
@@ -147,6 +188,8 @@ async function resolveRecipients(
         categories: row.category ? [row.category] : [],
         negeri: row.negeri ?? null,
         source: "donation",
+        paidAt: row.paid_at,
+        paidOn: row.paid_at ? formatDateOnly(row.paid_at) : null,
       });
     }
   }
@@ -317,9 +360,12 @@ export async function sendTestBlast(
 
   const phone = normalizeMalaysianPhone(rawPhone);
   if (!phone) return { error: "No. telefon ujian tidak sah." };
-  if (!message) return { error: "Sila masukkan makluman agihan dahulu." };
 
   const settings = await getMurpatiSettings();
+  const official = isOfficialSession(settings);
+  if (!official && !message) {
+    return { error: "Sila masukkan makluman agihan dahulu." };
+  }
   if (!settings.apiKey || !settings.sessionId) {
     return {
       error:
@@ -331,6 +377,30 @@ export async function sendTestBlast(
       error:
         "Peranti WhatsApp Murpati tidak disambung. Sila semak status peranti di murpati.com/devices.",
     };
+  }
+
+  if (official) {
+    const read = readAgihanParams((n) => (formData.get(n) as string) || "");
+    if (!read.ok) return { error: read.error };
+    // Sample figures; the minute in the key lets a second test go out later
+    // but not a double-click.
+    const sent = await sendMurpatiTemplate(
+      settings,
+      phone,
+      agihanMessage(
+        {
+          name: "Ujian",
+          phone,
+          amountSen: 1000,
+          paidOn: formatDateOnly(new Date()),
+        },
+        read.params,
+        `uji-${Math.floor(Date.now() / 60_000)}`
+      )
+    );
+    if (!sent.ok) return { error: `Ujian gagal dihantar — ${sent.error}` };
+    await logActivity("agihan.test", { phone });
+    return { ok: true, message: `Templat ujian dihantar ke ${rawPhone}.` };
   }
 
   // The image is only uploaded on a real send; a test goes out as text so it
@@ -372,7 +442,6 @@ export async function sendAgihanUpdate(
 
   const dateFrom = (formData.get("date_from") as string) || "";
   const dateTo = (formData.get("date_to") as string) || "";
-  const message = ((formData.get("message") as string) || "").trim();
   const file = formData.get("image") as File | null;
 
   let importedRaw: string;
@@ -384,9 +453,6 @@ export async function sendAgihanUpdate(
 
   const invalid = validateSelection(dateFrom, dateTo, importedRaw);
   if (invalid) return { error: invalid };
-  if (!message) return { error: "Sila masukkan makluman agihan." };
-  if (file && file.size > 10 * 1024 * 1024)
-    return { error: "Saiz gambar melebihi had 10MB." };
 
   const settings = await getMurpatiSettings();
   if (!settings.apiKey || !settings.sessionId) {
@@ -394,6 +460,28 @@ export async function sendAgihanUpdate(
       error:
         "WhatsApp (Murpati) belum disediakan. Sila isi API Key & Session ID di Integrasi.",
     };
+  }
+
+  // Official number: the update goes out as the approved template, filled
+  // from four shared values plus each payer's own figures.
+  const official = isOfficialSession(settings);
+  let agihanParams: AgihanParams | null = null;
+  let message = ((formData.get("message") as string) || "").trim();
+  if (official) {
+    const read = readAgihanParams((n) => (formData.get(n) as string) || "");
+    if (!read.ok) return { error: read.error };
+    if (importedRaw.trim()) {
+      return {
+        error:
+          "Senarai import tidak boleh digunakan dengan WhatsApp rasmi: templat ini menyebut bayaran pembayar, dan kenalan import tiada bayaran. Kosongkan senarai import.",
+      };
+    }
+    agihanParams = read.params;
+    message = `Templat agihan: ${agihanParams.date}, ${agihanParams.location}, RM${agihanParams.amount}, ${agihanParams.beneficiaries}`;
+  } else {
+    if (!message) return { error: "Sila masukkan makluman agihan." };
+    if (file && file.size > 10 * 1024 * 1024)
+      return { error: "Saiz gambar melebihi had 10MB." };
   }
 
   const connected = await isMurpatiSessionConnected(settings);
@@ -418,7 +506,7 @@ export async function sendAgihanUpdate(
   }
 
   let imageUrl: string | null = null;
-  if (file && file.size > 0) {
+  if (!official && file && file.size > 0) {
     const ext = file.name.includes(".") ? file.name.split(".").pop() : "jpg";
     const base = slugify(file.name.replace(/\.[^.]+$/, "")) || "agihan";
     const path = `agihan/${Date.now()}-${base}.${ext}`;
@@ -437,44 +525,79 @@ export async function sendAgihanUpdate(
     imageUrl = publicUrl;
   }
 
+  // Chosen up front so each recipient's idempotency key can include it.
+  const distributionId = crypto.randomUUID();
+  const officialSend =
+    official && agihanParams
+      ? { params: agihanParams, distributionId }
+      : undefined;
+
   const results: RecipientResult[] = [];
   for (const recipient of recipients) {
-    results.push(await sendToRecipient(settings, recipient, message, imageUrl));
+    results.push(
+      await sendToRecipient(settings, recipient, message, imageUrl, officialSend)
+    );
   }
   const sent = results.filter((r) => r.status === "sent").length;
   const failed = results.length - sent;
 
-  const { data: distribution, error: insertError } = await supabase
+  const distributionRow = {
+    id: distributionId,
+    message,
+    image_url: imageUrl,
+    date_from: dateFrom || null,
+    date_to: dateTo || null,
+    recipient_count: recipients.length,
+    sent_count: sent,
+    failed_count: failed,
+    created_by: email,
+  };
+  const firstRow: Record<string, unknown> = agihanParams
+    ? { ...distributionRow, template_params: agihanParams }
+    : distributionRow;
+  let { data: distribution, error: insertError } = await supabase
     .from("fidyah_distributions")
-    .insert({
-      message,
-      image_url: imageUrl,
-      date_from: dateFrom || null,
-      date_to: dateTo || null,
-      recipient_count: recipients.length,
-      sent_count: sent,
-      failed_count: failed,
-      created_by: email,
-    })
+    .insert(firstRow)
     .select("id")
     .single();
+  // Messages are already out, so a missing column (supabase/add-agihan-template.sql
+  // not run yet) must not lose the record: save it without the extra values.
+  if (agihanParams && isMissingColumnError(insertError, "template_params")) {
+    console.warn(
+      "[agihan] template_params column is missing — run supabase/add-agihan-template.sql. Saved without it; failed sends cannot be retried."
+    );
+    ({ data: distribution, error: insertError } = await supabase
+      .from("fidyah_distributions")
+      .insert(distributionRow)
+      .select("id")
+      .single());
+  }
 
-  if (insertError) return { error: insertError.message };
+  if (insertError || !distribution) {
+    return { error: insertError?.message ?? "Gagal merekod sejarah." };
+  }
 
-  await supabase.from("fidyah_distribution_recipients").insert(
-    results.map((r) => ({
-      distribution_id: distribution.id,
-      name: r.name,
-      phone: r.phone,
-      status: r.status,
-      error: r.error,
-      amount_sen: r.amountSen,
-      days: r.days,
-      category: r.categories.join(",") || null,
-      negeri: r.negeri,
-      source: r.source,
-    }))
-  );
+  const recipientRows = results.map((r) => ({
+    distribution_id: distribution.id,
+    name: r.name,
+    phone: r.phone,
+    status: r.status,
+    error: r.error,
+    amount_sen: r.amountSen,
+    days: r.days,
+    category: r.categories.join(",") || null,
+    negeri: r.negeri,
+    source: r.source,
+  }));
+  const withPaidOn = officialSend
+    ? recipientRows.map((row, i) => ({ ...row, paid_on: results[i].paidOn ?? null }))
+    : recipientRows;
+  const { error: recipientsError } = await supabase
+    .from("fidyah_distribution_recipients")
+    .insert(withPaidOn);
+  if (recipientsError && isMissingColumnError(recipientsError, "paid_on")) {
+    await supabase.from("fidyah_distribution_recipients").insert(recipientRows);
+  }
 
   await logActivity("agihan.send", {
     date_from: dateFrom || "-",
@@ -516,6 +639,15 @@ export async function retryFailedRecipients(formData: FormData) {
   const connected = await isMurpatiSessionConnected(settings);
   if (!connected) return;
 
+  // An official-number update can only be retried as the same template, with
+  // the values saved when it was sent. One sent before they were saved
+  // (older, or the migration not run) cannot be reconstructed.
+  const savedParams =
+    (distribution as { template_params?: AgihanParams | null }).template_params ??
+    null;
+  const officialRetry = isOfficialSession(settings);
+  if (officialRetry && !savedParams) return;
+
   let retried = 0;
   for (const recipient of failedRecipients) {
     const result = await sendToRecipient(
@@ -528,9 +660,13 @@ export async function retryFailedRecipients(formData: FormData) {
         categories: recipient.category ? recipient.category.split(",") : [],
         negeri: recipient.negeri,
         source: recipient.source ?? "donation",
+        paidOn: recipient.paid_on ?? null,
       },
       distribution.message,
-      distribution.image_url
+      distribution.image_url,
+      officialRetry && savedParams
+        ? { params: savedParams, distributionId }
+        : undefined
     );
     await supabase
       .from("fidyah_distribution_recipients")

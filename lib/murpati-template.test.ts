@@ -88,3 +88,55 @@ describe("isOfficialSession", () => {
     expect(isOfficialSession({ apiKey: "k", sessionId: "" })).toBe(false);
   });
 });
+
+import { agihanMessage, readAgihanParams } from "./whatsapp-templates";
+
+describe("agihan template", () => {
+  const params = {
+    date: "20 Disember 2026",
+    location: "Kampung Baru",
+    amount: "5000.00",
+    beneficiaries: "50 keluarga asnaf",
+  };
+  const who = { name: "Siti", phone: "60123456789", amountSen: 4000, paidOn: "15 Disember 2026" };
+
+  it("fills the seven blanks in order", () => {
+    const m = agihanMessage(who, params, "d1");
+    expect(m.template.name).toBe("makluman_agihan_fidyah");
+    expect(m.body).toEqual([
+      "Siti",
+      "40.00",
+      "15 Disember 2026",
+      "20 Disember 2026",
+      "Kampung Baru",
+      "5000.00",
+      "50 keluarga asnaf",
+    ]);
+  });
+  it("keys one message per distribution and recipient", () => {
+    const valid = /^[A-Za-z0-9._:-]{8,128}$/;
+    const a = agihanMessage(who, params, "d1").idempotencyKey;
+    expect(a).toMatch(valid);
+    expect(a).toBe(agihanMessage(who, params, "d1").idempotencyKey);
+    expect(a).not.toBe(agihanMessage(who, params, "d2").idempotencyKey);
+    expect(a).not.toBe(agihanMessage({ ...who, phone: "60129999999" }, params, "d1").idempotencyKey);
+  });
+});
+
+describe("readAgihanParams", () => {
+  const form = (o: Record<string, string>) => (n: string) => o[n] ?? "";
+  it("needs all four values", () => {
+    const r = readAgihanParams(form({ agihan_date: "x", agihan_location: "y" }));
+    expect(r.ok).toBe(false);
+  });
+  it("formats the amount and rejects nonsense", () => {
+    const ok = readAgihanParams(
+      form({ agihan_date: "d", agihan_location: "l", agihan_beneficiaries: "b", agihan_amount: "1,250" })
+    );
+    expect(ok.ok && ok.params.amount).toBe("1250.00");
+    const bad = readAgihanParams(
+      form({ agihan_date: "d", agihan_location: "l", agihan_beneficiaries: "b", agihan_amount: "abc" })
+    );
+    expect(bad.ok).toBe(false);
+  });
+});

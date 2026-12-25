@@ -151,6 +151,13 @@ export interface FidyahDistribution {
   failed_count: number;
   created_by: string;
   created_at: string;
+  /** Official WhatsApp only: the values shared by every recipient. */
+  template_params: {
+    date: string;
+    location: string;
+    amount: string;
+    beneficiaries: string;
+  } | null;
 }
 
 /**
@@ -187,6 +194,8 @@ export interface FidyahDistributionRecipient {
   category: string | null;
   negeri: string | null;
   source: FidyahDistributionRecipientSource;
+  /** Official WhatsApp only: their latest payment date, as shown in the message. */
+  paid_on: string | null;
   created_at: string;
 }
 
