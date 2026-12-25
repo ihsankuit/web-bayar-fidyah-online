@@ -240,6 +240,29 @@ yang dipilih, melalui WhatsApp (guna [Murpati](https://murpati.com)).
 4. Isi kedua-dua nilai di **Admin > Integrasi → WhatsApp (Murpati)** — atau
    set env var `MURPATI_API_KEY` / `MURPATI_SESSION_ID` sebagai alternatif.
 
+### WhatsApp rasmi (resit dan peringatan bayaran)
+
+Nombor WhatsApp Business rasmi hanya boleh memulakan perbualan dengan **templat
+yang diluluskan Meta**. Apabila dua env var ini diset, resit pembayaran dan
+peringatan bayaran dihantar sebagai templat melalui WhatsApp Cloud API, bukan
+sesi QR Murpati. Tanpa kedua-duanya, tiada apa yang berubah.
+
+- `WHATSAPP_PHONE_NUMBER_ID`: ID nombor penghantar (bukan nombor telefon).
+- `WHATSAPP_ACCESS_TOKEN`: token kekal dengan kebenaran `whatsapp_business_messaging`.
+- `WHATSAPP_API_VERSION`: pilihan, lalai `v21.0`.
+
+Templat yang diperlukan (bahasa `ms`, kategori UTILITY; pembolehubah mengikut
+turutan, butang web berakhir dengan `{{1}}` iaitu no. rujukan):
+
+| Nama | Badan | Butang |
+|---|---|---|
+| `resit_pembayaran_fidyah` | {{1}} nama, {{2}} rujukan, {{3}} kategori, {{4}} jumlah (RM), {{5}} tarikh | `/resit/{{1}}` |
+| `peringatan_bayaran_fidyah` | {{1}} nama, {{2}} rujukan, {{3}} jumlah (RM) | `/bayar/{{1}}` |
+
+Kod yang membina nilai ada dalam `lib/whatsapp-templates.ts`; satu-satunya
+fungsi yang berhubung dengan rangkaian ialah `sendOfficialTemplate` dalam
+`lib/whatsapp-official.ts`.
+
 Penerima boleh datang daripada dua sumber, digabung dan ditapis bertindih
 mengikut no. telefon:
 

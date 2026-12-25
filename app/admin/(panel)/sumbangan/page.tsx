@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { trafficSource } from "@/lib/traffic-source";
+import { getOfficialWhatsApp } from "@/lib/whatsapp-official";
 import { isKaffarahCategory } from "@/lib/kaffarah";
 import { formatQadaBreakdown } from "@/lib/ramadan";
 import { Download, RefreshCw, Send } from "lucide-react";
@@ -371,6 +372,7 @@ export default async function SumbanganPage({
                           <FollowUpButton
                             donation={d}
                             templates={followUpTemplates}
+                            officialWhatsapp={Boolean(getOfficialWhatsApp())}
                           />
                         )}
                         {d.status !== "paid" && d.chip_purchase_id && (

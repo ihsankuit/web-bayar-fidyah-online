@@ -298,6 +298,10 @@ export function KaffarahForm({ rateSen }: { rateSen: number }) {
             onChange={(e) => setPhone(e.target.value)}
             placeholder="0123456789"
           />
+          <p className="text-xs text-muted-foreground">
+            Jika diisi, anda bersetuju menerima resit dan peringatan pembayaran
+            melalui WhatsApp.
+          </p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="kf-negeri">Negeri (pilihan)</Label>

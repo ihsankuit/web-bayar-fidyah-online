@@ -9,6 +9,8 @@ import {
   sendMurpatiMedia,
   sendMurpatiText,
 } from "@/lib/murpati";
+import { getOfficialWhatsApp, sendOfficialTemplate } from "@/lib/whatsapp-official";
+import { receiptMessage } from "@/lib/whatsapp-templates";
 import { SITE_URL } from "@/lib/site-url";
 
 /** Variable tags available in payment-success templates, for the admin UI. */
@@ -98,6 +100,21 @@ export async function sendPaymentSuccessWhatsApp(
 
     const phone = normalizeMalaysianPhone(donation.payer_phone ?? "");
     if (!phone) return;
+
+    // Official WhatsApp number: the receipt goes out as the approved
+    // template (with a button to the PDF), not as free text.
+    const official = getOfficialWhatsApp();
+    if (official) {
+      const result = await sendOfficialTemplate(
+        official,
+        phone,
+        receiptMessage(donation)
+      );
+      if (!result.ok) {
+        console.error("[notifications] WhatsApp receipt failed:", result.error);
+      }
+      return;
+    }
 
     const murpati = await getMurpatiSettings();
     if (!murpati.apiKey || !murpati.sessionId) return;

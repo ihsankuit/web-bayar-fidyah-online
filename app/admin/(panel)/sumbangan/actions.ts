@@ -22,6 +22,8 @@ import {
   normalizeMalaysianPhone,
   sendMurpatiText,
 } from "@/lib/murpati";
+import { getOfficialWhatsApp, sendOfficialTemplate } from "@/lib/whatsapp-official";
+import { reminderMessage } from "@/lib/whatsapp-templates";
 import type { Donation } from "@/lib/database.types";
 
 async function requireUser() {
@@ -152,6 +154,16 @@ export async function sendFollowUp(
     const phone = normalizeMalaysianPhone(donation.payer_phone ?? "");
     if (!phone) {
       failed.push("WhatsApp (tiada no. telefon sah)");
+    } else if (getOfficialWhatsApp()) {
+      // Official number: only the approved reminder template can be sent, so
+      // the text the admin sees in the dialog is not what goes out here.
+      const result = await sendOfficialTemplate(
+        getOfficialWhatsApp()!,
+        phone,
+        reminderMessage(donation)
+      );
+      if (result.ok) sent.push("WhatsApp");
+      else failed.push(`WhatsApp (${result.error})`);
     } else {
       const settings = await getMurpatiSettings();
       if (!settings.apiKey || !settings.sessionId) {

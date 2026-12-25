@@ -96,7 +96,7 @@ export default function PrivasiPage() {
                 items={[
                   "CHIP — gerbang pembayaran. Menerima nama, emel dan telefon untuk memproses transaksi. Kami tidak menyimpan maklumat kad anda.",
                   "Resend — penghantaran emel resit dan peringatan.",
-                  "Murpati — penghantaran notifikasi WhatsApp, jika anda memberikan nombor telefon.",
+                  "WhatsApp Business (Meta) dan Murpati — penghantaran resit dan peringatan pembayaran melalui WhatsApp, jika anda memberikan nombor telefon.",
                   "Supabase — hos pangkalan data dan storan fail.",
                   "Vercel — hos laman web.",
                   "Google (Analytics, Ads, Tag Manager) dan Meta (Facebook Pixel) — analitik dan pengukuran pengiklanan.",
