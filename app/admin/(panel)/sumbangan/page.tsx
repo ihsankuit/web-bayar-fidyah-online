@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { trafficSource } from "@/lib/traffic-source";
+import { getMurpatiSettings, isOfficialSession } from "@/lib/murpati";
 import { isKaffarahCategory } from "@/lib/kaffarah";
 import { formatQadaBreakdown } from "@/lib/ramadan";
 import { Download, RefreshCw, Send } from "lucide-react";
@@ -70,6 +71,7 @@ export default async function SumbanganPage({
   const page = Math.max(1, parseInt(pageParam ?? "1", 10) || 1);
   const term = searchTerm(q.trim());
   const supabase = await createClient();
+  const officialWhatsapp = isOfficialSession(await getMurpatiSettings());
 
   let listQuery = supabase
     .from("donations")
@@ -371,6 +373,7 @@ export default async function SumbanganPage({
                           <FollowUpButton
                             donation={d}
                             templates={followUpTemplates}
+                            officialWhatsapp={officialWhatsapp}
                           />
                         )}
                         {d.status !== "paid" && d.chip_purchase_id && (

@@ -36,9 +36,12 @@ function SubmitButton() {
 export function FollowUpButton({
   donation,
   templates,
+  officialWhatsapp = false,
 }: {
   donation: Donation;
   templates: FollowUpSettings;
+  /** True when WhatsApp goes out from the official number as a fixed template. */
+  officialWhatsapp?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const whatsappRef = useRef<HTMLTextAreaElement>(null);
@@ -188,7 +191,7 @@ export function FollowUpButton({
                   )}
                 </Label>
                 <div className="flex flex-wrap gap-1">
-                  {FOLLOWUP_TAGS.map(({ tag, label }) => (
+                  {!officialWhatsapp && FOLLOWUP_TAGS.map(({ tag, label }) => (
                     <Button
                       key={tag}
                       type="button"
@@ -207,7 +210,18 @@ export function FollowUpButton({
                 name="whatsapp_message"
                 rows={6}
                 defaultValue={stage?.whatsapp_message ?? ""}
+                readOnly={officialWhatsapp}
+                disabled={officialWhatsapp}
+                className={officialWhatsapp ? "hidden" : undefined}
               />
+              {officialWhatsapp && (
+                <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
+                  WhatsApp rasmi menghantar templat tetap yang telah diluluskan
+                  Meta: nama, no. rujukan dan jumlah, serta butang
+                  &quot;Sambung Bayaran&quot; ke pautan bayaran pembayar. Teks
+                  bebas tidak boleh dihantar. Emel di bawah masih boleh disunting.
+                </p>
+              )}
             </div>
 
             <div className="space-y-2 border-t border-border pt-4">

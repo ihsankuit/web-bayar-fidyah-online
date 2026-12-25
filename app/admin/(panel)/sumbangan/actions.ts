@@ -20,8 +20,11 @@ import {
   getMurpatiSettings,
   isMurpatiSessionConnected,
   normalizeMalaysianPhone,
+  isOfficialSession,
+  sendMurpatiTemplate,
   sendMurpatiText,
 } from "@/lib/murpati";
+import { reminderMessage } from "@/lib/whatsapp-templates";
 import type { Donation } from "@/lib/database.types";
 
 async function requireUser() {
@@ -158,6 +161,16 @@ export async function sendFollowUp(
         failed.push("WhatsApp (Murpati belum disediakan di Integrasi)");
       } else if (!(await isMurpatiSessionConnected(settings))) {
         failed.push("WhatsApp (peranti Murpati tidak disambung)");
+      } else if (isOfficialSession(settings)) {
+        // Official number: only the approved reminder template can be sent,
+        // so the text in the dialog is not what goes out here.
+        const result = await sendMurpatiTemplate(
+          settings,
+          phone,
+          reminderMessage(donation, (donation.followup_count ?? 0) + 1)
+        );
+        if (result.ok) sent.push("WhatsApp");
+        else failed.push(`WhatsApp (${result.error})`);
       } else {
         const message = applyFollowUpVariables(
           ((formData.get("whatsapp_message") as string) || "").trim(),

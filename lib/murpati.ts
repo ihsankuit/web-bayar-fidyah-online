@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { TemplateMessage } from "@/lib/whatsapp-templates";
 
 /**
  * WhatsApp notifications for fidyah distribution updates, sent via the
@@ -152,6 +153,59 @@ export async function sendMurpatiMedia(
       return { ok: false, error: data.error || `HTTP ${res.status}` };
     }
     return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Ralat tidak diketahui",
+    };
+  }
+}
+
+/**
+ * An official WhatsApp number's session id starts with "official:". Setting
+ * that as the session in Admin > Integrasi is what switches the site to
+ * template sending; a "sess_..." QR session keeps sending plain text.
+ */
+export function isOfficialSession(settings: MurpatiSettings): boolean {
+  return settings.sessionId.startsWith("official:");
+}
+
+/** The JSON body of POST /v1/messages/send-template. */
+export function buildSendTemplateBody(
+  sessionId: string,
+  to: string,
+  msg: TemplateMessage
+) {
+  return {
+    session_id: sessionId,
+    pipeline: "official",
+    to,
+    template_name: msg.template.name,
+    language: msg.template.language,
+    body_params: msg.body,
+  };
+}
+
+/**
+ * Sends an approved template from an official number. Murpati wants an
+ * Idempotency-Key and answers 200 (sent or replayed), 202 (may have gone
+ * through: do not retry) or an error. 202 is reported as sent, because
+ * sending again could message and bill the payer twice.
+ */
+export async function sendMurpatiTemplate(
+  settings: MurpatiSettings,
+  to: string,
+  msg: TemplateMessage
+): Promise<MurpatiSendResult> {
+  try {
+    const res = await murpatiFetch("/messages/send-template", settings.apiKey, {
+      method: "POST",
+      headers: { "Idempotency-Key": msg.idempotencyKey },
+      body: JSON.stringify(buildSendTemplateBody(settings.sessionId, to, msg)),
+    });
+    if (res.status === 200 || res.status === 202) return { ok: true };
+    const data = await res.json().catch(() => ({}));
+    return { ok: false, error: data.error || data.message || `HTTP ${res.status}` };
   } catch (err) {
     return {
       ok: false,
