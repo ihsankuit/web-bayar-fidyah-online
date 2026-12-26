@@ -20,6 +20,10 @@ export const dynamic = "force-dynamic";
 // near-identical across every donation — never indexed, same treatment as
 // an order confirmation page.
 export const metadata: Metadata = {
+  // The root layout sets canonical "/" for every page. Inherited here, it
+  // would tell Google this noindex page is the home page, which contradicts
+  // the noindex. No canonical at all is the clean signal.
+  alternates: { canonical: null },
   robots: {
     index: false,
     follow: false,
