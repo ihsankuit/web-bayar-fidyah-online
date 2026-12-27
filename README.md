@@ -257,6 +257,8 @@ kategori UTILITY; pembolehubah mengikut turutan):
 |---|---|
 | `resit_fidyah_pautan` | {{1}} nama, {{2}} rujukan, {{3}} kategori, {{4}} jumlah (RM), {{5}} tarikh, {{6}} pautan resit |
 | `peringatan_fidyah_pautan` | {{1}} nama, {{2}} rujukan, {{3}} jumlah (RM), {{4}} pautan bayaran |
+| `peringatan_fidyah_susulan2` | sama seperti di atas (susulan ke-2) |
+| `peringatan_fidyah_susulan3` | sama seperti di atas (susulan ke-3 dan seterusnya) |
 
 Makluman **agihan** guna templat sedia ada `makluman_agihan_fidyah` (UTILITY,
 7 pembolehubah): {{1}} nama, {{2}} jumlah bayaran (RM), {{3}} tarikh bayaran

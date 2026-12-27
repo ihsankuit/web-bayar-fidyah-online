@@ -105,7 +105,11 @@ export function FollowUpButton({
         type="button"
         size="sm"
         variant="ghost"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          // The count may have moved since this button was first drawn.
+          setStageIndex(stageIndexForCount(templates, donation.followup_count));
+          setOpen(true);
+        }}
         title={
           donation.last_followup_at
             ? `Susulan terakhir: ${formatDate(donation.last_followup_at)}`
@@ -144,6 +148,7 @@ export function FollowUpButton({
           <form action={sendAction} className="space-y-5">
             <input type="hidden" name="id" value={donation.id} />
             <input type="hidden" name="stage_name" value={stage?.name ?? ""} />
+            <input type="hidden" name="stage_index" value={stageIndex} />
 
             {stages.length > 1 && (
               <div className="space-y-2">
@@ -216,10 +221,11 @@ export function FollowUpButton({
               />
               {officialWhatsapp && (
                 <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
-                  WhatsApp rasmi menghantar templat tetap yang telah diluluskan
-                  Meta: nama, no. rujukan dan jumlah, serta butang
-                  &quot;Sambung Bayaran&quot; ke pautan bayaran pembayar. Teks
-                  bebas tidak boleh dihantar. Emel di bawah masih boleh disunting.
+                  WhatsApp rasmi menghantar templat yang telah diluluskan Meta
+                  mengikut peringkat susulan dipilih (peringkat 3 ke atas guna
+                  templat yang sama): nama, no. rujukan, jumlah dan pautan
+                  bayaran. Teks bebas tidak boleh dihantar. Emel di bawah masih
+                  boleh disunting.
                 </p>
               )}
             </div>

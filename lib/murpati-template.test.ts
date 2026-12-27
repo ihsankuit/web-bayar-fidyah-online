@@ -41,11 +41,27 @@ describe("messages", () => {
     expect(m.body[5]).toMatch(/\/resit\/FID-ABC123XYZ9$/);
   });
   it("fills the reminder template in order, ending with the payment link", () => {
-    const m = reminderMessage(donation, 2);
+    const m = reminderMessage(donation, 1);
     expect(m.template).toEqual(REMINDER_TEMPLATE);
     expect(m.body).toHaveLength(4);
     expect(m.body.slice(0, 3)).toEqual(["Ahmad bin Ali", "FID-ABC123XYZ9", "120.00"]);
     expect(m.body[3]).toMatch(/\/bayar\/FID-ABC123XYZ9$/);
+  });
+});
+
+describe("reminder steps", () => {
+  const name = (attempt: number, stage?: number) =>
+    reminderMessage(donation, attempt, stage).template.name;
+  it("words each follow-up differently, staying on the last", () => {
+    expect([1, 2, 3, 4].map((n) => name(n))).toEqual([
+      "peringatan_fidyah_pautan",
+      "peringatan_fidyah_susulan2",
+      "peringatan_fidyah_susulan3",
+      "peringatan_fidyah_susulan3",
+    ]);
+  });
+  it("follows the step the admin chose", () => {
+    expect(name(1, 2)).toBe("peringatan_fidyah_susulan2");
   });
 });
 
