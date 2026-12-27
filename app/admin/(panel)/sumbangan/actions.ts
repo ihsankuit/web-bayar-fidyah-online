@@ -162,12 +162,18 @@ export async function sendFollowUp(
       } else if (!(await isMurpatiSessionConnected(settings))) {
         failed.push("WhatsApp (peranti Murpati tidak disambung)");
       } else if (isOfficialSession(settings)) {
-        // Official number: only the approved reminder template can be sent,
-        // so the text in the dialog is not what goes out here.
+        // Official number: only an approved template can be sent, so the text
+        // in the dialog is not what goes out here. The chosen step picks which.
+        const attempt = (donation.followup_count ?? 0) + 1;
+        const chosen = Number(formData.get("stage_index") ?? NaN);
         const result = await sendMurpatiTemplate(
           settings,
           phone,
-          reminderMessage(donation, (donation.followup_count ?? 0) + 1)
+          reminderMessage(
+            donation,
+            attempt,
+            Number.isInteger(chosen) ? chosen + 1 : attempt
+          )
         );
         if (result.ok) sent.push("WhatsApp");
         else failed.push(`WhatsApp (${result.error})`);

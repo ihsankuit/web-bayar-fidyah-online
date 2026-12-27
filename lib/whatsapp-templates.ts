@@ -49,6 +49,17 @@ export const REMINDER_TEMPLATE: TemplateRef = {
 };
 
 /**
+ * One template per step of the follow-up sequence, all with the same four
+ * blanks as REMINDER_TEMPLATE, so a payer chased twice does not read the same
+ * message twice. Steps past the end stay on the last one.
+ */
+export const REMINDER_TEMPLATES: TemplateRef[] = [
+  REMINDER_TEMPLATE,
+  { name: "peringatan_fidyah_susulan2", language: "ms" },
+  { name: "peringatan_fidyah_susulan3", language: "ms" },
+];
+
+/**
  * A value safe to put in a template blank. Meta rejects the whole message if a
  * parameter holds a line break, a tab or a run of four spaces, or is empty, so
  * a payer's odd name must never stop their receipt going out.
@@ -99,10 +110,16 @@ export function receiptMessage(d: DonationFields): TemplateMessage {
  * @param attempt Which reminder this is for the payer (1, 2, 3…). Each one
  *   gets its own key, so a second reminder is sent while a retry of the same
  *   one is not repeated.
+ * @param stage Which step of the sequence to word it as (1, 2, 3…).
  */
-export function reminderMessage(d: DonationFields, attempt: number): TemplateMessage {
+export function reminderMessage(
+  d: DonationFields,
+  attempt: number,
+  stage: number = attempt
+): TemplateMessage {
+  const index = Math.min(Math.max(stage, 1), REMINDER_TEMPLATES.length) - 1;
   return {
-    template: REMINDER_TEMPLATE,
+    template: REMINDER_TEMPLATES[index],
     body: [
       cleanParam(d.payer_name),
       cleanParam(d.reference),
