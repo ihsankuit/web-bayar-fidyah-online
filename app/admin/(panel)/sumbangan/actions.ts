@@ -26,6 +26,13 @@ import {
 } from "@/lib/murpati";
 import { reminderMessage } from "@/lib/whatsapp-templates";
 import type { Donation } from "@/lib/database.types";
+import { isApiRecorded } from "@/lib/payment-methods";
+import { getFollowUpSettings, stageIndexForCount } from "@/lib/followup";
+import {
+  duplicateFlag,
+  RELATED_WINDOW_DAYS,
+  type PayerRecord,
+} from "@/lib/duplicate-payers";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -118,6 +125,116 @@ export interface FollowUpState {
   message?: string;
 }
 
+/** The WhatsApp connection, looked up once and shared by a batch of sends. */
+interface WhatsAppState {
+  settings: Awaited<ReturnType<typeof getMurpatiSettings>>;
+  connected: boolean;
+}
+
+async function loadWhatsAppState(): Promise<WhatsAppState> {
+  const settings = await getMurpatiSettings();
+  const configured = Boolean(settings.apiKey && settings.sessionId);
+  return {
+    settings,
+    connected: configured ? await isMurpatiSessionConnected(settings) : false,
+  };
+}
+
+interface FollowUpTexts {
+  whatsapp: string;
+  emailSubject: string;
+  emailBody: string;
+}
+
+/**
+ * Send one follow-up to one payer over the chosen channels. Returns what went
+ * out and what did not, in words an admin can read; it never throws, so a
+ * batch carries on past one bad recipient.
+ */
+async function deliverFollowUp(
+  donation: Donation,
+  channels: { whatsapp: boolean; email: boolean },
+  texts: FollowUpTexts,
+  wa: WhatsAppState | null
+): Promise<{ sent: string[]; failed: string[] }> {
+  const sent: string[] = [];
+  const failed: string[] = [];
+
+  if (channels.whatsapp) {
+    const phone = normalizeMalaysianPhone(donation.payer_phone ?? "");
+    if (!phone) {
+      failed.push("WhatsApp (tiada no. telefon sah)");
+    } else if (!wa || !wa.settings.apiKey || !wa.settings.sessionId) {
+      failed.push("WhatsApp (Murpati belum disediakan di Integrasi)");
+    } else if (!wa.connected) {
+      failed.push("WhatsApp (peranti Murpati tidak disambung)");
+    } else if (isOfficialSession(wa.settings)) {
+      // Official number: only the approved reminder template can be sent, so
+      // the text in the dialog is not what goes out here.
+      const result = await sendMurpatiTemplate(
+        wa.settings,
+        phone,
+        reminderMessage(donation, (donation.followup_count ?? 0) + 1)
+      );
+      if (result.ok) sent.push("WhatsApp");
+      else failed.push(`WhatsApp (${result.error})`);
+    } else {
+      const message = applyFollowUpVariables(texts.whatsapp, donation);
+      if (!message) {
+        failed.push("WhatsApp (mesej kosong)");
+      } else {
+        const result = await sendMurpatiText(wa.settings, phone, message);
+        if (result.ok) sent.push("WhatsApp");
+        else failed.push(`WhatsApp (${result.error})`);
+      }
+    }
+  }
+
+  if (channels.email) {
+    const subject = applyFollowUpVariables(texts.emailSubject, donation);
+    const body = applyFollowUpVariables(texts.emailBody, donation);
+    if (!subject || !body) {
+      failed.push("Emel (tajuk atau kandungan kosong)");
+    } else {
+      const ok = await sendFollowUpEmail(
+        donation.payer_email,
+        subject,
+        body,
+        paymentLink(donation)
+      );
+      if (ok) sent.push("Emel");
+      else failed.push("Emel (hantar gagal — semak tetapan Resend)");
+    }
+  }
+
+  return { sent, failed };
+}
+
+/**
+ * Count the follow-up against the donation. The reminder going out matters
+ * more than the bookkeeping, so a failure here does not fail the action, but
+ * it must not pass silently either: an admin who sees "sent" while the
+ * counter stays at zero cannot tell how many times they have chased the same
+ * payer. Returns a warning to show, or "".
+ */
+async function recordFollowUp(donation: Donation): Promise<string> {
+  // Write through the service-role client: the `donations` table has RLS
+  // with an admin SELECT policy but no UPDATE policy, so a user-scoped
+  // update matches zero rows and returns no error — the counter would stay
+  // at 0 despite a "sent" result. The admin client bypasses RLS.
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("donations")
+    .update({
+      followup_count: (donation.followup_count ?? 0) + 1,
+      last_followup_at: new Date().toISOString(),
+    })
+    .eq("id", donation.id);
+  if (!error) return "";
+  console.error("[followup] could not record the count:", error);
+  return " Amaran: kiraan susulan tidak direkod — lajur followup_count/last_followup_at mungkin belum wujud dalam pangkalan data (lihat supabase/schema.sql).";
+}
+
 /**
  * Send a manually-composed follow-up reminder (WhatsApp and/or email) to a
  * payer whose payment is still pending or has failed. The admin edits the
@@ -148,101 +265,26 @@ export async function sendFollowUp(
     return { error: "Sumbangan ini sudah dibayar — tiada susulan diperlukan." };
   }
 
-  const sent: string[] = [];
-  const failed: string[] = [];
+  const field = (name: string) => ((formData.get(name) as string) || "").trim();
+  const { sent, failed } = await deliverFollowUp(
+    donation,
+    { whatsapp: viaWhatsapp, email: viaEmail },
+    {
+      whatsapp: field("whatsapp_message"),
+      emailSubject: field("email_subject"),
+      emailBody: field("email_body"),
+    },
+    viaWhatsapp ? await loadWhatsAppState() : null
+  );
 
-  if (viaWhatsapp) {
-    const phone = normalizeMalaysianPhone(donation.payer_phone ?? "");
-    if (!phone) {
-      failed.push("WhatsApp (tiada no. telefon sah)");
-    } else {
-      const settings = await getMurpatiSettings();
-      if (!settings.apiKey || !settings.sessionId) {
-        failed.push("WhatsApp (Murpati belum disediakan di Integrasi)");
-      } else if (!(await isMurpatiSessionConnected(settings))) {
-        failed.push("WhatsApp (peranti Murpati tidak disambung)");
-      } else if (isOfficialSession(settings)) {
-        // Official number: only the approved reminder template can be sent,
-        // so the text in the dialog is not what goes out here.
-        const result = await sendMurpatiTemplate(
-          settings,
-          phone,
-          reminderMessage(donation, (donation.followup_count ?? 0) + 1)
-        );
-        if (result.ok) sent.push("WhatsApp");
-        else failed.push(`WhatsApp (${result.error})`);
-      } else {
-        const message = applyFollowUpVariables(
-          ((formData.get("whatsapp_message") as string) || "").trim(),
-          donation
-        );
-        if (!message) {
-          failed.push("WhatsApp (mesej kosong)");
-        } else {
-          const result = await sendMurpatiText(settings, phone, message);
-          if (result.ok) sent.push("WhatsApp");
-          else failed.push(`WhatsApp (${result.error})`);
-        }
-      }
-    }
-  }
-
-  if (viaEmail) {
-    const subject = applyFollowUpVariables(
-      ((formData.get("email_subject") as string) || "").trim(),
-      donation
-    );
-    const body = applyFollowUpVariables(
-      ((formData.get("email_body") as string) || "").trim(),
-      donation
-    );
-    if (!subject || !body) {
-      failed.push("Emel (tajuk atau kandungan kosong)");
-    } else {
-      const ok = await sendFollowUpEmail(
-        donation.payer_email,
-        subject,
-        body,
-        paymentLink(donation)
-      );
-      if (ok) sent.push("Emel");
-      else failed.push("Emel (hantar gagal — semak tetapan Resend)");
-    }
-  }
-
-  // The reminder going out matters more than the bookkeeping, so a failure
-  // here doesn't fail the action — but it must not pass silently either. An
-  // admin who sees "sent" while the counter stays at zero has no way to tell
-  // whether the message actually went, or how many times they've now chased
-  // the same payer.
-  let countWarning = "";
-  if (sent.length > 0) {
-    // Write through the service-role client: the `donations` table has RLS
-    // with an admin SELECT policy but no UPDATE policy, so a user-scoped
-    // update matches zero rows and returns no error — the counter would stay
-    // at 0 despite a "sent" result. The admin client bypasses RLS.
-    const admin = createAdminClient();
-    const { error: countError } = await admin
-      .from("donations")
-      .update({
-        followup_count: (donation.followup_count ?? 0) + 1,
-        last_followup_at: new Date().toISOString(),
-      })
-      .eq("id", id);
-
-    if (countError) {
-      console.error("[followup] could not record the count:", countError);
-      countWarning =
-        " Amaran: kiraan susulan tidak direkod — lajur followup_count/last_followup_at mungkin belum wujud dalam pangkalan data (lihat supabase/schema.sql).";
-    }
-  }
+  const countWarning = sent.length > 0 ? await recordFollowUp(donation) : "";
 
   await logActivity("donation.followup", {
     reference: donation.reference,
     status: donation.status,
     // Which step of the sequence went out, so the log reads as a history of
     // how a payer was chased rather than a run of identical entries.
-    stage: ((formData.get("stage_name") as string) || "").trim() || "-",
+    stage: field("stage_name") || "-",
     sent: sent.join(", ") || "-",
     failed: failed.join(", ") || "-",
   });
@@ -480,4 +522,207 @@ export async function deleteDonationAction(formData: FormData) {
     });
   }
   revalidateAll();
+}
+
+export interface BulkState {
+  error?: string;
+  ok?: boolean;
+  message?: string;
+}
+
+/** Most records one bulk action will touch, so a request cannot run for minutes. */
+const BULK_DELETE_LIMIT = 100;
+const BULK_FOLLOWUP_LIMIT = 25;
+/** Stop sending after this long; the rest are reported, not silently dropped. */
+const BULK_TIME_BUDGET_MS = 45_000;
+
+function selectedIds(formData: FormData): string[] {
+  return [
+    ...new Set(
+      formData
+        .getAll("ids")
+        .map((v) => String(v))
+        .filter(Boolean)
+    ),
+  ];
+}
+
+/**
+ * Delete the selected records. Only pending and failed ones: a paid donation is
+ * a financial record, so it is skipped here and has to be deleted on its own,
+ * deliberately, with the single-record button.
+ */
+export async function bulkDeleteDonations(
+  _prev: BulkState,
+  formData: FormData
+): Promise<BulkState> {
+  const supabase = await requireUser();
+  const ids = selectedIds(formData);
+  if (ids.length === 0) return { error: "Tiada rekod dipilih." };
+  if (ids.length > BULK_DELETE_LIMIT) {
+    return { error: `Pilih paling banyak ${BULK_DELETE_LIMIT} rekod sekali.` };
+  }
+
+  const { data } = await supabase.from("donations").select("*").in("id", ids);
+  const donations = (data as Donation[]) ?? [];
+
+  const paid = donations.filter((d) => d.status === "paid");
+  let deleted = 0;
+  for (const d of donations) {
+    if (d.status === "paid") continue;
+    const removed = await deleteDonation(d.id);
+    if (!removed) continue;
+    deleted++;
+    await logActivity("donation.delete", {
+      reference: removed.reference,
+      payer_name: removed.payer_name,
+      amount_sen: removed.amount_sen,
+      status: removed.status,
+      via: "bulk",
+    });
+  }
+
+  revalidateAll();
+
+  const skipped =
+    paid.length > 0
+      ? ` ${paid.length} rekod berjaya dilangkau: padam satu persatu jika perlu.`
+      : "";
+  if (deleted === 0) {
+    return { error: `Tiada rekod dipadam.${skipped}` };
+  }
+  return { ok: true, message: `${deleted} rekod dipadam.${skipped}` };
+}
+
+/**
+ * Send the follow-up to every selected payer who still owes one. Each gets the
+ * step of the sequence matching how often they have been chased (1, 2, 3); the
+ * text is the saved wording, not something typed per person. A payer is
+ * skipped, not chased, when they have already paid, the record was entered by
+ * hand or over the API, or another attempt of theirs (same e-mail or phone)
+ * has since paid: the retry that finally worked is the usual reason a failed
+ * record is still sitting in the list.
+ */
+export async function bulkFollowUp(
+  _prev: BulkState,
+  formData: FormData
+): Promise<BulkState> {
+  const supabase = await requireUser();
+  const ids = selectedIds(formData);
+  if (ids.length === 0) return { error: "Tiada rekod dipilih." };
+  if (ids.length > BULK_FOLLOWUP_LIMIT) {
+    return {
+      error: `Pilih paling banyak ${BULK_FOLLOWUP_LIMIT} rekod untuk susulan sekali.`,
+    };
+  }
+  const channels = {
+    whatsapp: formData.get("via_whatsapp") === "on",
+    email: formData.get("via_email") === "on",
+  };
+  if (!channels.whatsapp && !channels.email) {
+    return { error: "Sila pilih sekurang-kurangnya satu saluran (WhatsApp atau emel)." };
+  }
+
+  const { data } = await supabase.from("donations").select("*").in("id", ids);
+  const donations = (data as Donation[]) ?? [];
+  if (donations.length === 0) return { error: "Rekod tidak dijumpai." };
+
+  // Other records of the same payers, to tell a real unpaid payer from one who
+  // paid on the second try.
+  const times = donations.map((d) => Date.parse(d.created_at));
+  const pad = RELATED_WINDOW_DAYS * 86_400_000;
+  const { data: poolRows } = await supabase
+    .from("donations")
+    .select("id, payer_email, payer_phone, status, created_at, amount_sen")
+    .gte("created_at", new Date(Math.min(...times) - pad).toISOString())
+    .lte("created_at", new Date(Math.max(...times) + pad).toISOString())
+    .limit(5000);
+  const pool = (poolRows as PayerRecord[]) ?? [];
+
+  const [templates, wa] = await Promise.all([
+    getFollowUpSettings(),
+    channels.whatsapp ? loadWhatsAppState() : Promise.resolve(null),
+  ]);
+
+  const skipped = { paid: 0, manual: 0, laterPaid: 0 };
+  const started = Date.now();
+  let delivered = 0;
+  let failedCount = 0;
+  let notReached = 0;
+  const problems: string[] = [];
+  let countWarning = "";
+
+  for (const d of donations) {
+    if (d.status === "paid") {
+      skipped.paid++;
+      continue;
+    }
+    if (isApiRecorded(d.payment_method)) {
+      skipped.manual++;
+      continue;
+    }
+    const flag = duplicateFlag(d, pool);
+    if (flag?.attempts.some((a) => a.id !== d.id && a.status === "paid")) {
+      skipped.laterPaid++;
+      continue;
+    }
+    if (Date.now() - started > BULK_TIME_BUDGET_MS) {
+      notReached++;
+      continue;
+    }
+
+    const stage =
+      templates.stages[stageIndexForCount(templates, d.followup_count)] ??
+      templates.stages[0];
+    const { sent, failed } = await deliverFollowUp(
+      d,
+      channels,
+      {
+        whatsapp: stage?.whatsapp_message ?? "",
+        emailSubject: stage?.email_subject ?? "",
+        emailBody: stage?.email_body ?? "",
+      },
+      wa
+    );
+    if (sent.length > 0) {
+      delivered++;
+      const warning = await recordFollowUp(d);
+      if (warning) countWarning = warning;
+    }
+    if (failed.length > 0) {
+      failedCount++;
+      problems.push(`${d.reference}: ${failed.join("; ")}`);
+    }
+    await logActivity("donation.followup", {
+      reference: d.reference,
+      status: d.status,
+      stage: stage?.name ?? "-",
+      sent: sent.join(", ") || "-",
+      failed: failed.join(", ") || "-",
+      via: "bulk",
+    });
+  }
+
+  revalidateAll();
+
+  const skippedTotal = skipped.paid + skipped.manual + skipped.laterPaid;
+  const parts = [
+    `${delivered} pembayar dihubungi`,
+    failedCount > 0 ? `${failedCount} ada kegagalan` : "",
+    skipped.laterPaid > 0
+      ? `${skipped.laterPaid} dilangkau kerana sudah ada bayaran berjaya`
+      : "",
+    skipped.paid + skipped.manual > 0
+      ? `${skipped.paid + skipped.manual} dilangkau (sudah dibayar atau direkod manual)`
+      : "",
+    notReached > 0 ? `${notReached} belum dihantar kerana had masa, ulang untuk baki` : "",
+  ].filter(Boolean);
+  const detail = problems.length > 0 ? ` Butiran: ${problems.slice(0, 5).join(" | ")}` : "";
+
+  if (delivered === 0) {
+    return {
+      error: `Tiada susulan dihantar. ${parts.slice(1).join("; ") || `${skippedTotal} dilangkau`}.${detail}`,
+    };
+  }
+  return { ok: true, message: `${parts.join("; ")}.${detail}${countWarning}` };
 }

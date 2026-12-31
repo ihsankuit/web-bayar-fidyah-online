@@ -35,6 +35,11 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { ProofViewer } from "@/components/admin/proof-viewer";
 import { DeleteDonationButton } from "@/components/admin/delete-donation-button";
 import { FollowUpButton } from "@/components/admin/follow-up-button";
+import {
+  BulkDonationBar,
+  SelectAllDonations,
+  SelectDonation,
+} from "@/components/admin/bulk-donation-bar";
 import { EditDonationButton } from "@/components/admin/edit-donation-button";
 import { getFollowUpSettings } from "@/lib/followup";
 import {
@@ -293,6 +298,9 @@ export default async function SumbanganPage({
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-8">
+                    <SelectAllDonations />
+                  </TableHead>
                   <TableHead className="hidden lg:table-cell">Rujukan</TableHead>
                   <TableHead>Pembayar</TableHead>
                   <TableHead className="hidden lg:table-cell">Kategori</TableHead>
@@ -308,6 +316,9 @@ export default async function SumbanganPage({
               <TableBody>
                 {rows.map((d) => (
                   <TableRow key={d.id}>
+                    <TableCell className="w-8">
+                      <SelectDonation id={d.id} label={d.reference} />
+                    </TableCell>
                     <TableCell className="hidden font-mono text-xs lg:table-cell">
                       {d.reference}
                     </TableCell>
@@ -500,6 +511,7 @@ export default async function SumbanganPage({
               </TableBody>
             </Table>
           )}
+          <BulkDonationBar officialWhatsapp={officialWhatsapp} />
 
           {totalPages > 1 && (
             <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
