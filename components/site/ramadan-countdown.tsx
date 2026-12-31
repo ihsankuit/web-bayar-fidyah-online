@@ -2,164 +2,126 @@
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Megaphone, X } from "lucide-react";
 
 import {
   malaysiaTodayKey,
   ramadanStatus,
+  splitCountdown,
+  startOfDayMs,
 } from "@/lib/ramadan-countdown";
 
-const DISMISS_KEY = "fidyah_ramadan_banner_dismissed";
-const DISMISS_EVENT = "fidyah-ramadan-banner";
-
-function subscribeClock(onChange: () => void) {
-  // Re-check every minute so the number flips at midnight Malaysia time
-  // without the visitor reloading.
-  const id = setInterval(onChange, 60_000);
+function subscribe(onChange: () => void) {
+  // Tick every second so the seconds run. The snapshot is whole seconds, so
+  // React only re-renders when the number actually changes.
+  const id = setInterval(onChange, 1000);
   return () => clearInterval(id);
 }
 
-function subscribeDismiss(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(DISMISS_EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(DISMISS_EVENT, onChange);
-  };
-}
-
-function readDismissed(): string {
-  try {
-    return window.localStorage.getItem(DISMISS_KEY) ?? "";
-  } catch {
-    return "";
-  }
+function Unit({
+  value,
+  label,
+  tone,
+}: {
+  value: number;
+  label: string;
+  tone: "main" | "accent";
+}) {
+  return (
+    <div className="flex flex-col items-center gap-0.5 md:flex-row md:items-baseline md:gap-1.5">
+      <span
+        className={
+          "text-3xl font-extrabold leading-none tabular-nums md:text-5xl " +
+          (tone === "accent" ? "text-sky-300" : "text-white")
+        }
+      >
+        {String(value).padStart(2, "0")}
+      </span>
+      <span className="text-xs text-white/70 md:text-sm">{label}</span>
+    </div>
+  );
 }
 
 /**
- * A scrolling notice bar counting down to Ramadan, above the site header.
+ * A live countdown to Ramadan in a navy bar above the header.
  *
- * The page is cached, so the server only supplies the dates; the day count is
- * worked out here from the visitor's clock (read as a Malaysia date), which
- * keeps it right however old the cached page is. Renders nothing when Ramadan
- * is far off. The text scrolls and pauses on hover; with reduced motion it
- * stays still and wraps instead. A visitor who closes it does not see it again
- * until the message changes (the next Ramadan, or Ramadan itself starting).
+ * The page is cached, so the server supplies only the dates and the moment it
+ * rendered; the numbers are then driven by the visitor's clock. Renders
+ * nothing when Ramadan is far off, and switches to a greeting while it is
+ * running.
  */
 export function RamadanCountdown({
   startKeys,
-  serverTodayKey,
+  serverNow,
   startLabel,
 }: {
   /** 1 Ramadan of the current and next year, "YYYY-MM-DD". */
   startKeys: string[];
-  serverTodayKey: string;
+  /** When the page was rendered (ms), used until the browser takes over. */
+  serverNow: number;
   /** Display date of the next Ramadan, e.g. "8 Feb 2027". */
   startLabel: string;
 }) {
-  const today = useSyncExternalStore(
-    subscribeClock,
-    () => malaysiaTodayKey(),
-    () => serverTodayKey
+  const nowSec = useSyncExternalStore(
+    subscribe,
+    () => Math.floor(Date.now() / 1000),
+    () => Math.floor(serverNow / 1000)
   );
-  const dismissed = useSyncExternalStore(subscribeDismiss, readDismissed, () => "");
+  const now = nowSec * 1000;
 
-  const status = ramadanStatus(today, startKeys);
+  const status = ramadanStatus(malaysiaTodayKey(new Date(now)), startKeys);
   if (!status) return null;
 
-  const messageKey =
-    status.kind === "before" ? `before:${status.startKey}` : "during";
-  if (dismissed === messageKey) return null;
-
-  function dismiss() {
-    try {
-      window.localStorage.setItem(DISMISS_KEY, messageKey);
-    } catch {
-      // Storage unavailable: it will simply show again next visit.
-    }
-    window.dispatchEvent(new Event(DISMISS_EVENT));
-  }
-
-  const items =
+  const parts =
     status.kind === "before"
-      ? [
-          <span key="count">
-            <strong className="font-extrabold text-yellow-300 tabular-nums">
-              {status.daysLeft}
-            </strong>{" "}
-            hari lagi menuju Ramadan{" "}
-            <span className="text-white/75">
-              (anggaran {startLabel}; tarikh sebenar ikut pengumuman rasmi)
-            </span>
-          </span>,
-          <span key="qada">
-            Gandaan lewat qada&apos; bertambah satu apabila Ramadan baharu
-            bermula.
-          </span>,
-          <Link
-            key="cta"
-            href="#kira"
-            className="font-bold text-yellow-300 underline underline-offset-4 hover:text-yellow-200"
-          >
-            Langsaikan fidyah dan qada&apos; sebelum Ramadan
-          </Link>,
-        ]
-      : [
-          <span key="day">
-            Ramadan Mubarak.{" "}
-            <strong className="font-extrabold text-yellow-300">
-              Hari ke-{status.day}
-            </strong>{" "}
-            Ramadan.
-          </span>,
-          <Link
-            key="cta"
-            href="#kira"
-            className="font-bold text-yellow-300 underline underline-offset-4 hover:text-yellow-200"
-          >
-            Tunaikan fidyah anda sekarang
-          </Link>,
-        ];
+      ? splitCountdown(startOfDayMs(status.startKey) - now)
+      : null;
 
-  // The list is rendered twice so the loop has no gap; the copy is hidden
-  // from assistive tech and from reduced-motion users, who get one static row.
-  const row = (copy: boolean) => (
-    <ul
-      aria-hidden={copy || undefined}
-      className={
-        "flex shrink-0 items-center gap-10 pr-10 text-sm " +
-        (copy ? "motion-reduce:hidden" : "")
-      }
-    >
-      {items.map((item, i) => (
-        <li key={i} className="whitespace-nowrap motion-reduce:whitespace-normal">
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-
+  // The site's own deep blue (--primary-strong in light mode), fixed so the
+  // bar keeps white text in dark mode too.
   return (
-    <div className="border-b border-blue-950 bg-blue-800 text-white">
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2">
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-amber-400 px-2.5 py-1 text-xs font-bold text-blue-950">
-          <Megaphone className="h-3.5 w-3.5" />
-          INFO
-        </span>
-        <div className="ramadan-marquee-wrap min-w-0 flex-1 overflow-hidden">
-          <div className="ramadan-marquee flex w-max motion-reduce:w-auto motion-reduce:flex-wrap">
-            {row(false)}
-            {row(true)}
-          </div>
+    <div className="bg-[oklch(0.38_0.18_258)] text-white">
+      <div className="mx-auto grid max-w-6xl items-center gap-2.5 px-4 py-3 md:grid-cols-[auto_1fr_auto] md:gap-8">
+        <div>
+          {status.kind === "before" ? (
+            <>
+              <p className="text-base font-extrabold leading-tight tracking-tight sm:text-lg md:whitespace-nowrap md:text-xl">
+                Selesaikan fidyah sebelum Ramadan
+              </p>
+              <p className="text-sm text-white/75">Dijangka {startLabel}</p>
+            </>
+          ) : (
+            <>
+              <p className="text-base font-extrabold leading-tight tracking-tight sm:text-lg md:whitespace-nowrap md:text-xl">
+                Ramadan Mubarak
+              </p>
+              <p className="text-sm text-white/75">
+                Hari ke-{status.day} Ramadan
+              </p>
+            </>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="Tutup pemberitahuan"
-          className="shrink-0 rounded p-1 text-white/80 hover:bg-white/10 hover:text-white"
-        >
-          <X className="h-4 w-4" />
-        </button>
+
+        {parts && (
+          <div
+            className="grid grid-cols-4 gap-2 rounded-lg bg-white/10 py-2 md:flex md:items-baseline md:gap-x-5 md:rounded-none md:bg-transparent md:py-0 md:justify-center"
+            role="timer"
+            aria-label={`${parts.days} hari ${parts.hours} jam ${parts.minutes} minit lagi menuju Ramadan`}
+          >
+            <Unit value={parts.days} label="hari" tone="main" />
+            <Unit value={parts.hours} label="jam" tone="main" />
+            <Unit value={parts.minutes} label="minit" tone="main" />
+            <Unit value={parts.seconds} label="saat" tone="accent" />
+          </div>
+        )}
+
+        <div className="md:justify-self-end">
+          <Link
+            href="#kira"
+            className="flex w-full items-center justify-center rounded-lg border-2 border-white/70 px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 md:inline-flex md:w-auto"
+          >
+            {status.kind === "before" ? "Kira fidyah" : "Bayar fidyah"}
+          </Link>
+        </div>
       </div>
     </div>
   );

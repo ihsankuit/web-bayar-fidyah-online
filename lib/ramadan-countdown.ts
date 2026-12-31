@@ -51,3 +51,27 @@ export function ramadanStatus(
   if (daysLeft > COUNTDOWN_WINDOW_DAYS) return null;
   return { kind: "before", daysLeft, startKey: upcoming };
 }
+
+/** Midnight (00:00 Malaysia time) starting the given "YYYY-MM-DD", as a UTC ms timestamp. */
+export function startOfDayMs(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return Date.UTC(y, m - 1, d) - 8 * 3_600_000;
+}
+
+export interface CountdownParts {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+}
+
+/** Whole days, hours, minutes and seconds in `ms`; zeros once it has passed. */
+export function splitCountdown(ms: number): CountdownParts {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return {
+    days: Math.floor(total / 86_400),
+    hours: Math.floor((total % 86_400) / 3600),
+    minutes: Math.floor((total % 3600) / 60),
+    seconds: total % 60,
+  };
+}
