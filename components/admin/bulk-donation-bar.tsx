@@ -83,10 +83,22 @@ function Busy({ children }: { children: React.ReactNode }) {
  */
 export function BulkDonationBar({
   officialWhatsapp,
+  total,
+  pageCount,
+  status,
+  q,
 }: {
   officialWhatsapp: boolean;
+  /** Every record the current filter matches, across all pages. */
+  total: number;
+  /** How many rows this page shows. */
+  pageCount: number;
+  /** The list's filter, so a bulk action can re-run it on the server. */
+  status: string;
+  q: string;
 }) {
   const [count, setCount] = useState(0);
+  const [allMatching, setAllMatching] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   const [followState, followAction] = useActionState<BulkState, FormData>(
@@ -99,7 +111,12 @@ export function BulkDonationBar({
   );
 
   useEffect(() => {
-    const update = () => setCount(boxes().filter((b) => b.checked).length);
+    const update = () => {
+      setCount(boxes().filter((b) => b.checked).length);
+      // Any change to the ticks drops "everything filtered": it only means
+      // something while the whole page is still ticked.
+      setAllMatching(false);
+    };
     window.addEventListener(SELECTION_EVENT, update);
     return () => window.removeEventListener(SELECTION_EVENT, update);
   }, []);
@@ -133,13 +150,37 @@ export function BulkDonationBar({
 
   if (count === 0) return <form id={BULK_FORM_ID} ref={formRef} />;
 
+  // Offer the rest of the filtered list once the whole page is ticked and
+  // there is more beyond it.
+  const canOfferAll = !allMatching && count === pageCount && total > pageCount;
+
   return (
     <form
       id={BULK_FORM_ID}
       ref={formRef}
       className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-lg sm:inset-x-6"
     >
-      <span className="text-sm font-semibold">{count} dipilih</span>
+      {allMatching && (
+        <>
+          <input type="hidden" name="all_matching" value="1" />
+          <input type="hidden" name="filter_status" value={status} />
+          <input type="hidden" name="filter_q" value={q} />
+        </>
+      )}
+      <span className="text-sm font-semibold">
+        {allMatching
+          ? `Semua ${total} rekod ditapis dipilih`
+          : `${count} dipilih`}
+      </span>
+      {canOfferAll && (
+        <button
+          type="button"
+          onClick={() => setAllMatching(true)}
+          className="text-sm text-primary-strong underline underline-offset-4"
+        >
+          Pilih semua {total} rekod yang ditapis
+        </button>
+      )}
 
       <div className="flex items-center gap-3 text-sm">
         <label className="flex items-center gap-1.5">
@@ -169,11 +210,14 @@ export function BulkDonationBar({
           formAction={followAction}
           onClick={(e) => {
             const note = officialWhatsapp
-              ? "\\n\\nWhatsApp rasmi dikenakan caj oleh Meta bagi setiap templat."
+              ? "\n\nWhatsApp rasmi dikenakan caj oleh Meta bagi setiap templat."
               : "";
             if (
               !confirm(
-                `Hantar susulan kepada ${count} rekod yang dipilih?\\n\\nPembayar yang sudah ada bayaran berjaya akan dilangkau.${note}`
+                (allMatching
+                  ? `Hantar susulan kepada rekod yang ditapis (${total} rekod)?\n\nPaling banyak 25 dihantar sekali. Yang sudah dihubungi dalam 24 jam, sudah dibayar, atau sudah ada bayaran berjaya akan dilangkau; ulang untuk baki.`
+                  : `Hantar susulan kepada ${count} rekod yang dipilih?\n\nPembayar yang sudah ada bayaran berjaya akan dilangkau.`) +
+                  note
               )
             ) {
               e.preventDefault();
@@ -193,7 +237,10 @@ export function BulkDonationBar({
           onClick={(e) => {
             if (
               !confirm(
-                `Padam ${count} rekod yang dipilih?\\n\\nHanya rekod menunggu dan gagal dipadam. Rekod berjaya dilangkau.\\nTindakan ini tidak boleh dibatalkan.`
+                (allMatching
+                  ? `Padam rekod yang ditapis (sehingga 100 daripada ${total} rekod sekali)?`
+                  : `Padam ${count} rekod yang dipilih?`) +
+                  `\n\nHanya rekod menunggu dan gagal dipadam. Rekod berjaya dilangkau.\nTindakan ini tidak boleh dibatalkan.`
               )
             ) {
               e.preventDefault();

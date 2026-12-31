@@ -27,6 +27,7 @@ import {
 import { reminderMessage } from "@/lib/whatsapp-templates";
 import type { Donation } from "@/lib/database.types";
 import { isApiRecorded } from "@/lib/payment-methods";
+import { donationFilter, searchTerm } from "@/lib/donation-filter";
 import { getFollowUpSettings, stageIndexForCount } from "@/lib/followup";
 import {
   duplicateFlag,
@@ -535,6 +536,8 @@ const BULK_DELETE_LIMIT = 100;
 const BULK_FOLLOWUP_LIMIT = 25;
 /** Stop sending after this long; the rest are reported, not silently dropped. */
 const BULK_TIME_BUDGET_MS = 45_000;
+/** A payer chased within this long is not chased again by a bulk run. */
+const RECENT_FOLLOWUP_MS = 24 * 3_600_000;
 
 function selectedIds(formData: FormData): string[] {
   return [
@@ -548,6 +551,44 @@ function selectedIds(formData: FormData): string[] {
 }
 
 /**
+ * The records a bulk action applies to: either the ticked ids, or, when the
+ * admin chose "all N that match the filter", whatever the list's own filter
+ * matches (re-run here, not trusted from the browser). Paid records are left
+ * out of the filtered set up front, since no bulk action acts on them.
+ */
+async function resolveTargets(
+  supabase: Awaited<ReturnType<typeof requireUser>>,
+  formData: FormData,
+  cap: number
+): Promise<{ donations: Donation[]; matching: boolean; total: number }> {
+  if (formData.get("all_matching") === "1") {
+    const filter = donationFilter(
+      String(formData.get("filter_status") || "all"),
+      searchTerm(String(formData.get("filter_q") || "").trim())
+    );
+    let query = supabase
+      .from("donations")
+      .select("*", { count: "exact" })
+      .neq("status", "paid")
+      .order("created_at", { ascending: false });
+    if (filter.status) query = query.eq("status", filter.status);
+    if (filter.or) query = query.or(filter.or);
+    const { data, count } = await query.limit(cap);
+    return {
+      donations: (data as Donation[]) ?? [],
+      matching: true,
+      total: count ?? 0,
+    };
+  }
+  const ids = selectedIds(formData);
+  const { data } = ids.length
+    ? await supabase.from("donations").select("*").in("id", ids)
+    : { data: [] };
+  const donations = (data as Donation[]) ?? [];
+  return { donations, matching: false, total: donations.length };
+}
+
+/**
  * Delete the selected records. Only pending and failed ones: a paid donation is
  * a financial record, so it is skipped here and has to be deleted on its own,
  * deliberately, with the single-record button.
@@ -557,14 +598,16 @@ export async function bulkDeleteDonations(
   formData: FormData
 ): Promise<BulkState> {
   const supabase = await requireUser();
+  const matching = formData.get("all_matching") === "1";
   const ids = selectedIds(formData);
-  if (ids.length === 0) return { error: "Tiada rekod dipilih." };
-  if (ids.length > BULK_DELETE_LIMIT) {
+  if (!matching && ids.length === 0) return { error: "Tiada rekod dipilih." };
+  if (!matching && ids.length > BULK_DELETE_LIMIT) {
     return { error: `Pilih paling banyak ${BULK_DELETE_LIMIT} rekod sekali.` };
   }
 
-  const { data } = await supabase.from("donations").select("*").in("id", ids);
-  const donations = (data as Donation[]) ?? [];
+  const target = await resolveTargets(supabase, formData, BULK_DELETE_LIMIT);
+  const donations = target.donations;
+  if (donations.length === 0) return { error: "Tiada rekod untuk dipadam." };
 
   const paid = donations.filter((d) => d.status === "paid");
   let deleted = 0;
@@ -578,7 +621,7 @@ export async function bulkDeleteDonations(
       payer_name: removed.payer_name,
       amount_sen: removed.amount_sen,
       status: removed.status,
-      via: "bulk",
+      via: matching ? "bulk-filter" : "bulk",
     });
   }
 
@@ -588,10 +631,14 @@ export async function bulkDeleteDonations(
     paid.length > 0
       ? ` ${paid.length} rekod berjaya dilangkau: padam satu persatu jika perlu.`
       : "";
+  const remaining =
+    matching && target.total > deleted
+      ? ` Baki ${target.total - deleted} rekod belum diproses: ulang untuk memadam baki.`
+      : "";
   if (deleted === 0) {
     return { error: `Tiada rekod dipadam.${skipped}` };
   }
-  return { ok: true, message: `${deleted} rekod dipadam.${skipped}` };
+  return { ok: true, message: `${deleted} rekod dipadam.${skipped}${remaining}` };
 }
 
 /**
@@ -608,9 +655,10 @@ export async function bulkFollowUp(
   formData: FormData
 ): Promise<BulkState> {
   const supabase = await requireUser();
+  const matching = formData.get("all_matching") === "1";
   const ids = selectedIds(formData);
-  if (ids.length === 0) return { error: "Tiada rekod dipilih." };
-  if (ids.length > BULK_FOLLOWUP_LIMIT) {
+  if (!matching && ids.length === 0) return { error: "Tiada rekod dipilih." };
+  if (!matching && ids.length > BULK_FOLLOWUP_LIMIT) {
     return {
       error: `Pilih paling banyak ${BULK_FOLLOWUP_LIMIT} rekod untuk susulan sekali.`,
     };
@@ -623,8 +671,10 @@ export async function bulkFollowUp(
     return { error: "Sila pilih sekurang-kurangnya satu saluran (WhatsApp atau emel)." };
   }
 
-  const { data } = await supabase.from("donations").select("*").in("id", ids);
-  const donations = (data as Donation[]) ?? [];
+  // For "everything filtered", look at more than will be sent: many are
+  // skipped (chased lately, already paid later), and only then is the cap on
+  // what actually goes out applied.
+  const { donations } = await resolveTargets(supabase, formData, 300);
   if (donations.length === 0) return { error: "Rekod tidak dijumpai." };
 
   // Other records of the same payers, to tell a real unpaid payer from one who
@@ -644,7 +694,8 @@ export async function bulkFollowUp(
     channels.whatsapp ? loadWhatsAppState() : Promise.resolve(null),
   ]);
 
-  const skipped = { paid: 0, manual: 0, laterPaid: 0 };
+  const skipped = { paid: 0, manual: 0, laterPaid: 0, recent: 0 };
+  let attempts = 0;
   const started = Date.now();
   let delivered = 0;
   let failedCount = 0;
@@ -666,10 +717,24 @@ export async function bulkFollowUp(
       skipped.laterPaid++;
       continue;
     }
-    if (Date.now() - started > BULK_TIME_BUDGET_MS) {
+    // Chased in the last day: leave them be. This also means running the
+    // same filtered selection again moves on to the next payers instead of
+    // messaging the first ones twice.
+    if (
+      d.last_followup_at &&
+      Date.now() - Date.parse(d.last_followup_at) < RECENT_FOLLOWUP_MS
+    ) {
+      skipped.recent++;
+      continue;
+    }
+    if (
+      attempts >= BULK_FOLLOWUP_LIMIT ||
+      Date.now() - started > BULK_TIME_BUDGET_MS
+    ) {
       notReached++;
       continue;
     }
+    attempts++;
 
     const stage =
       templates.stages[stageIndexForCount(templates, d.followup_count)] ??
@@ -705,12 +770,16 @@ export async function bulkFollowUp(
 
   revalidateAll();
 
-  const skippedTotal = skipped.paid + skipped.manual + skipped.laterPaid;
+  const skippedTotal =
+    skipped.paid + skipped.manual + skipped.laterPaid + skipped.recent;
   const parts = [
     `${delivered} pembayar dihubungi`,
     failedCount > 0 ? `${failedCount} ada kegagalan` : "",
     skipped.laterPaid > 0
       ? `${skipped.laterPaid} dilangkau kerana sudah ada bayaran berjaya`
+      : "",
+    skipped.recent > 0
+      ? `${skipped.recent} dilangkau kerana sudah dihubungi dalam 24 jam`
       : "",
     skipped.paid + skipped.manual > 0
       ? `${skipped.paid + skipped.manual} dilangkau (sudah dibayar atau direkod manual)`

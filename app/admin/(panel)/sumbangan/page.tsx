@@ -1,5 +1,10 @@
 import Link from "next/link";
 import { trafficSource } from "@/lib/traffic-source";
+import {
+  donationFilter,
+  searchConditions,
+  searchTerm,
+} from "@/lib/donation-filter";
 import { getMurpatiSettings, isOfficialSession } from "@/lib/murpati";
 import { isKaffarahCategory } from "@/lib/kaffarah";
 import { formatQadaBreakdown } from "@/lib/ramadan";
@@ -28,7 +33,7 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
-import type { Donation, DonationStatus } from "@/lib/database.types";
+import type { Donation } from "@/lib/database.types";
 import { formatMYR, formatDate } from "@/lib/utils";
 import { getCategory } from "@/lib/fidyah";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -67,11 +72,6 @@ const filters: { key: string; label: string }[] = [
   { key: "failed", label: "Gagal" },
 ];
 
-function searchTerm(term: string) {
-  // Escape characters that are meaningful in PostgREST's `or=` filter syntax.
-  return term.replace(/[%,()]/g, "");
-}
-
 // A WhatsApp template send can wait on Meta; give the follow-up action room.
 export const maxDuration = 60;
 
@@ -95,35 +95,11 @@ export default async function SumbanganPage({
     .select("amount_sen")
     .eq("status", "paid");
 
-  const searchConds = term
-    ? [
-        `payer_name.ilike.%${term}%`,
-        `payer_email.ilike.%${term}%`,
-        `reference.ilike.%${term}%`,
-      ]
-    : [];
-
-  if (status === "review") {
-    // Waiting for staff to check against a bank statement: a payment recorded
-    // over the API as already paid (QR / bank transfer), or a payer's own
-    // manual transfer once they have uploaded proof.
-    listQuery = listQuery.eq("status", "pending");
-    const reviewConds = [
-      "payment_method.in.(qr,bank_transfer)",
-      "and(payment_method.eq.manual,proof_of_payment_path.not.is.null)",
-    ];
-    // Two separate .or() calls would not be a reliable AND, so a search over
-    // the review list is spelled out as one OR of (review AND match) pairs.
-    const combined = searchConds.length
-      ? reviewConds.flatMap((r) => searchConds.map((m) => `and(${r},${m})`))
-      : reviewConds;
-    listQuery = listQuery.or(combined.join(","));
-  } else {
-    if (status !== "all") {
-      listQuery = listQuery.eq("status", status as DonationStatus);
-    }
-    if (searchConds.length) listQuery = listQuery.or(searchConds.join(","));
-  }
+  const filter = donationFilter(status, term);
+  if (filter.status) listQuery = listQuery.eq("status", filter.status);
+  if (filter.or) listQuery = listQuery.or(filter.or);
+  // The total at the top follows the search box but not the status tabs.
+  const searchConds = searchConditions(term);
   if (searchConds.length) sumQuery = sumQuery.or(searchConds.join(","));
 
   const from = (page - 1) * PAGE_SIZE;
@@ -511,7 +487,13 @@ export default async function SumbanganPage({
               </TableBody>
             </Table>
           )}
-          <BulkDonationBar officialWhatsapp={officialWhatsapp} />
+          <BulkDonationBar
+            officialWhatsapp={officialWhatsapp}
+            total={total}
+            pageCount={rows.length}
+            status={status}
+            q={q}
+          />
 
           {totalPages > 1 && (
             <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
