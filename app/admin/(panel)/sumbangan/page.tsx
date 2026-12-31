@@ -3,7 +3,12 @@ import { trafficSource } from "@/lib/traffic-source";
 import { getMurpatiSettings, isOfficialSession } from "@/lib/murpati";
 import { isKaffarahCategory } from "@/lib/kaffarah";
 import { formatQadaBreakdown } from "@/lib/ramadan";
-import { Download, RefreshCw, Send } from "lucide-react";
+import { CircleAlert, Download, RefreshCw, Send } from "lucide-react";
+import {
+  duplicateFlag,
+  RELATED_WINDOW_DAYS,
+  type PayerRecord,
+} from "@/lib/duplicate-payers";
 
 import {
   Card,
@@ -123,6 +128,22 @@ export default async function SumbanganPage({
     await Promise.all([listQuery.range(from, to), sumQuery, getFollowUpSettings()]);
 
   const rows = (data as Donation[]) ?? [];
+
+  // Other records of the same payers, for the "!" marker. Fetched as one
+  // window around the rows on this page (not per row), then matched in memory
+  // so a phone written two ways still counts as one number.
+  let pool: PayerRecord[] = [];
+  if (rows.length > 0) {
+    const times = rows.map((r) => Date.parse(r.created_at));
+    const pad = RELATED_WINDOW_DAYS * 86_400_000;
+    const { data: poolRows } = await supabase
+      .from("donations")
+      .select("id, payer_email, payer_phone, status, created_at, amount_sen")
+      .gte("created_at", new Date(Math.min(...times) - pad).toISOString())
+      .lte("created_at", new Date(Math.max(...times) + pad).toISOString())
+      .limit(5000);
+    pool = (poolRows as PayerRecord[]) ?? [];
+  }
   const total = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const totalPaidSen = (sumRows ?? []).reduce(
@@ -291,11 +312,50 @@ export default async function SumbanganPage({
                       {d.reference}
                     </TableCell>
                     <TableCell>
-                      <div className="font-medium">{d.payer_name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {d.payer_email}
-                        {d.negeri ? ` · ${d.negeri}` : ""}
-                      </div>
+                      {(() => {
+                        const flag = duplicateFlag(d, pool);
+                        return (
+                          <>
+                            <div className="flex items-center gap-1.5 font-medium">
+                              {d.payer_name}
+                              {flag && (
+                                <span
+                                  title={flag.summary}
+                                  role="img"
+                                  aria-label={flag.summary}
+                                  className={cn(
+                                    "inline-flex",
+                                    flag.level === "double"
+                                      ? "text-red-600"
+                                      : "text-amber-500"
+                                  )}
+                                >
+                                  <CircleAlert className="h-4 w-4" />
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {d.payer_email}
+                              {d.negeri ? ` · ${d.negeri}` : ""}
+                            </div>
+                            {flag && (
+                              <div
+                                className={cn(
+                                  "mt-0.5 text-xs",
+                                  flag.level === "double"
+                                    ? "font-medium text-red-600"
+                                    : "text-amber-600"
+                                )}
+                              >
+                                {flag.level === "double"
+                                  ? "Mungkin bayar dua kali. "
+                                  : ""}
+                                {flag.summary}
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell className="hidden text-sm lg:table-cell">
                       {getCategory(d.category)?.title ?? d.category}

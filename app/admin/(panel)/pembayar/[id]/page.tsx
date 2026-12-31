@@ -3,7 +3,8 @@ import { isKaffarahCategory } from "@/lib/kaffarah";
 import { formatQadaBreakdown } from "@/lib/ramadan";
 import { paymentMethodLabel } from "@/lib/payment-methods";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowLeft, CircleAlert, Mail, MapPin, Phone } from "lucide-react";
+import { duplicateFlag } from "@/lib/duplicate-payers";
 
 import {
   Card,
@@ -24,7 +25,7 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { createClient } from "@/lib/supabase/server";
 import { getPayerByKey } from "@/lib/payers";
 import { getCategory } from "@/lib/fidyah";
-import { formatMYR, formatDate } from "@/lib/utils";
+import { cn, formatMYR, formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,18 @@ export default async function PayerProfilePage({
   if (!payer) notFound();
 
   const waLink = payer.phone ? `https://wa.me/${payer.phone}` : null;
+
+  // This page already holds every record of the payer, so no extra query is
+  // needed: the same check as the donations list, against their own history.
+  const flags = new Map(
+    payer.donations.flatMap((d) => {
+      const flag = duplicateFlag(d, payer.donations);
+      return flag ? [[d.id, flag] as const] : [];
+    })
+  );
+  // One line per distinct run of attempts, not one per record in it.
+  const notices = [...new Set([...flags.values()].map((f) => f.summary))];
+  const anyDouble = [...flags.values()].some((f) => f.level === "double");
 
   return (
     <div className="space-y-6">
@@ -101,6 +114,29 @@ export default async function PayerProfilePage({
           )}
         />
       </div>
+
+      {notices.length > 0 && (
+        <div
+          className={cn(
+            "flex gap-3 rounded-lg border p-4 text-sm",
+            anyDouble
+              ? "border-red-200 bg-red-50 text-red-800"
+              : "border-amber-200 bg-amber-50 text-amber-800"
+          )}
+        >
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="space-y-1">
+            <p className="font-medium">
+              {anyDouble
+                ? "Pembayar ini mungkin membayar dua kali."
+                : "Pembayar ini ada percubaan pembayaran berulang."}
+            </p>
+            {notices.map((n) => (
+              <p key={n}>{n}</p>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
@@ -166,7 +202,23 @@ export default async function PayerProfilePage({
                     {paymentMethodLabel(d.payment_method)}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={d.status} />
+                    <div className="flex items-center gap-1.5">
+                      <StatusBadge status={d.status} />
+                      {flags.get(d.id) && (
+                        <span
+                          role="img"
+                          title={flags.get(d.id)!.summary}
+                          aria-label={flags.get(d.id)!.summary}
+                          className={
+                            flags.get(d.id)!.level === "double"
+                              ? "text-red-600"
+                              : "text-amber-500"
+                          }
+                        >
+                          <CircleAlert className="h-4 w-4" />
+                        </span>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="hidden text-sm text-muted-foreground sm:table-cell">
                     {formatDate(d.created_at)}
