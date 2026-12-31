@@ -63,7 +63,7 @@ export async function buildKnowledgeBase(): Promise<string> {
     "## Panduan untuk chatbot",
     "",
     "- Jawab dalam Bahasa Melayu melainkan pengguna bertanya dalam bahasa lain.",
-    "- Platform ini mengendalikan **pembayaran fidyah sahaja**. Ia TIDAK mengutip zakat, sedekah umum, atau kaffarah.",
+    "- Platform ini mengendalikan **pembayaran fidyah dan kaffarah**. Kalkulator di laman utama hanya untuk fidyah; kaffarah dibayar di halaman kaffarah yang berasingan (lihat bahagian Kaffarah). Ia TIDAK mengutip zakat atau sedekah umum.",
     "- Jangan mengeluarkan fatwa atau hukum baharu. Guna hanya maklumat dalam dokumen ini.",
     "- Hukum dan kadar fidyah berbeza mengikut negeri. Untuk kes khusus atau pertikaian hukum, rujuk pengguna kepada **pejabat mufti atau jabatan agama negeri** mereka.",
     "- Untuk apa-apa masalah pembayaran, minta **nombor rujukan** pengguna (bermula dengan `FID-`).",

@@ -40,3 +40,27 @@ describe("malaysiaTodayKey", () => {
     expect(malaysiaTodayKey(new Date("2026-12-13T15:59:00Z"))).toBe("2026-12-13");
   });
 });
+
+import { splitCountdown, startOfDayMs } from "./ramadan-countdown";
+
+describe("startOfDayMs", () => {
+  it("is midnight Malaysia time, eight hours before midnight UTC", () => {
+    expect(startOfDayMs("2027-02-08")).toBe(Date.UTC(2027, 1, 7, 16, 0, 0));
+  });
+});
+
+describe("splitCountdown", () => {
+  it("splits into days, hours, minutes and seconds", () => {
+    const ms = ((38 * 24 + 7) * 3600 + 56 * 60 + 39) * 1000;
+    expect(splitCountdown(ms)).toEqual({ days: 38, hours: 7, minutes: 56, seconds: 39 });
+  });
+  it("never goes negative", () => {
+    expect(splitCountdown(-5000)).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+  });
+  it("counts to Ramadan from a given moment", () => {
+    // 31 Dec 2026 15:03:21 MYT is 39 days minus that much before 8 Feb 00:00.
+    const now = Date.UTC(2026, 11, 31, 7, 3, 21);
+    const p = splitCountdown(startOfDayMs("2027-02-08") - now);
+    expect(p).toEqual({ days: 38, hours: 8, minutes: 56, seconds: 39 });
+  });
+});

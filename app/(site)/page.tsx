@@ -51,7 +51,6 @@ import {
   nextRamadan,
   ramadanStart,
 } from "@/lib/ramadan";
-import { malaysiaTodayKey } from "@/lib/ramadan-countdown";
 import { SocialProofNotification } from "@/components/site/social-proof-notification";
 import { SITE_URL } from "@/lib/site-url";
 import { ORG, ORG_SAME_AS } from "@/lib/organization";
@@ -266,7 +265,7 @@ export default async function HomePage() {
       />
       <RamadanCountdown
         startKeys={ramadanStartKeys}
-        serverTodayKey={malaysiaTodayKey()}
+        serverNow={nowDate.getTime()}
         startLabel={formatCalendarDate(nextRamadanInfo.start)}
       />
       <Navbar />
