@@ -90,7 +90,7 @@ const nextConfig: NextConfig = {
       // it, so send them to the current, versioned one.
       {
         source: "/opengraph-image",
-        destination: "/og?v=3",
+        destination: "/og?v=4",
         permanent: false,
       },
     ];

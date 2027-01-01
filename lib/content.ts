@@ -4,10 +4,10 @@ import { DEFAULT_FIDYAH_RATE_SEN } from "@/lib/fidyah";
 /** Fallback landing page content, used before any admin edits are saved. */
 export const DEFAULT_LANDING: LandingContent = {
   hero_badge: "Bayar Fidyah Secara Dalam Talian",
-  hero_title: "Tunaikan Fidyah Anda dengan Mudah & Selamat",
+  hero_title: "Bayar fidyah puasa anda secara online.",
   hero_subtitle:
-    "Selesaikan tanggungan fidyah puasa anda dalam beberapa minit sahaja. Kiraan automatik, pembayaran selamat melalui FPX & kad, dan resit terus ke emel anda.",
-  hero_cta: "Bayar Fidyah Sekarang",
+    "Kira jumlahnya, bayar melalui FPX, kad atau QR, dan resit terus masuk ke emel anda.",
+  hero_cta: "Kira fidyah",
   hero_image_url: "",
   video_url: "",
   video_title: "Video Penerangan Fidyah",

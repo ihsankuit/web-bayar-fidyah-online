@@ -88,7 +88,7 @@ export async function GET() {
               maxWidth: 1040,
             }}
           >
-            Tunaikan Fidyah Anda dengan Mudah &amp; Selamat
+            Bayar fidyah puasa anda secara online.
           </div>
 
           <div
