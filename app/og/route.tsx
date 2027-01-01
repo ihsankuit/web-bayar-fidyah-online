@@ -84,6 +84,7 @@ export async function GET() {
               fontSize: 70,
               fontWeight: 700,
               lineHeight: 1.12,
+              letterSpacing: "-0.015em",
               color: "#0f1b33",
               maxWidth: 1040,
             }}

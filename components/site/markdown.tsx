@@ -13,13 +13,13 @@ export function Markdown({ children }: { children: string }) {
           // trusting every author to remember.
           h1: (props) => (
             <h2
-              className="mt-10 border-b border-border pb-2 text-2xl font-bold tracking-tight"
+              className="mt-10 border-b border-border pb-2 text-2xl font-bold"
               {...props}
             />
           ),
           h2: (props) => (
             <h2
-              className="mt-10 border-b border-border pb-2 text-2xl font-bold tracking-tight"
+              className="mt-10 border-b border-border pb-2 text-2xl font-bold"
               {...props}
             />
           ),

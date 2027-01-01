@@ -84,14 +84,14 @@ export function RamadanCountdown({
         <div>
           {status.kind === "before" ? (
             <>
-              <p className="text-base font-extrabold leading-tight tracking-tight sm:text-lg md:whitespace-nowrap md:text-xl">
+              <p className="text-base font-extrabold leading-tight sm:text-lg md:whitespace-nowrap md:text-xl">
                 Selesaikan fidyah sebelum Ramadan
               </p>
               <p className="text-sm text-white/75">Dijangka {startLabel}</p>
             </>
           ) : (
             <>
-              <p className="text-base font-extrabold leading-tight tracking-tight sm:text-lg md:whitespace-nowrap md:text-xl">
+              <p className="text-base font-extrabold leading-tight sm:text-lg md:whitespace-nowrap md:text-xl">
                 Ramadan Mubarak
               </p>
               <p className="text-sm text-white/75">

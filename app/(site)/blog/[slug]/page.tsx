@@ -251,7 +251,7 @@ export default async function BlogPostPage({
           {/* Related Articles */}
           {relatedPosts.length > 0 && (
             <section className="mt-16">
-              <h2 className="text-2xl font-bold tracking-tight mb-6">
+              <h2 className="text-2xl font-bold mb-6">
                 Artikel Berkaitan
               </h2>
               <div className="grid gap-4 sm:grid-cols-3">
