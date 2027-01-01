@@ -168,7 +168,7 @@ export default async function HubungiPage() {
           <section className="mt-12 space-y-4 rounded-xl border border-border bg-muted/40 p-6">
             <div className="flex items-center gap-3">
               <Receipt className="h-5 w-5 text-primary-strong" />
-              <h2 className="text-xl font-bold tracking-tight">
+              <h2 className="text-xl font-bold">
                 Masalah dengan pembayaran?
               </h2>
             </div>

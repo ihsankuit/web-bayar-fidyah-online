@@ -36,4 +36,4 @@ export function openGraphFor(path: string): NonNullable<Metadata["openGraph"]> {
 // The version suffix is a cache-buster: link previews keep an image for weeks
 // per URL, so a redesigned image needs a new URL to be picked up. Bump it
 // whenever app/og/route.tsx changes.
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/og?v=4`;
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/og?v=3`;

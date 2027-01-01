@@ -117,7 +117,7 @@ export function AgihanTimeline({ items }: { items: AgihanUpdate[] }) {
                 {formatDateOnly(item.happened_on)}
               </time>
               {item.title && (
-                <h3 className="mt-1 text-lg font-bold leading-snug tracking-tight">
+                <h3 className="mt-1 text-lg font-bold leading-snug">
                   {item.title}
                 </h3>
               )}

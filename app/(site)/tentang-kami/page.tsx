@@ -92,7 +92,7 @@ export default function TentangKamiPage() {
 
           <div className="mt-10 space-y-10 leading-relaxed text-foreground/90">
             <section className="space-y-3">
-              <h2 className="text-2xl font-bold tracking-tight">
+              <h2 className="text-2xl font-bold">
                 Siapa kami
               </h2>
               <p>
@@ -121,7 +121,7 @@ export default function TentangKamiPage() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-2xl font-bold tracking-tight">
+              <h2 className="text-2xl font-bold">
                 Ke mana fidyah anda disalurkan
               </h2>
               <p>
@@ -139,7 +139,7 @@ export default function TentangKamiPage() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold tracking-tight">
+              <h2 className="text-2xl font-bold">
                 Bagaimana pembayaran anda dilindungi
               </h2>
               <div className="space-y-4">
@@ -171,7 +171,7 @@ export default function TentangKamiPage() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-2xl font-bold tracking-tight">
+              <h2 className="text-2xl font-bold">
                 Maklumat pertubuhan
               </h2>
               <address className="space-y-1 not-italic text-muted-foreground">
@@ -200,7 +200,7 @@ export default function TentangKamiPage() {
             </section>
 
             <section className="rounded-xl border border-border bg-muted/40 p-6">
-              <h2 className="text-xl font-bold tracking-tight">
+              <h2 className="text-xl font-bold">
                 Sedia untuk menunaikan fidyah anda?
               </h2>
               <p className="mt-2 text-muted-foreground">
