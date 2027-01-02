@@ -2,9 +2,15 @@ import Link from "next/link";
 import { trafficSource } from "@/lib/traffic-source";
 import {
   donationFilter,
+  matchesFilter,
   searchConditions,
   searchTerm,
 } from "@/lib/donation-filter";
+import {
+  parseSourceGroup,
+  sourceGroup,
+  SOURCE_GROUPS,
+} from "@/lib/traffic-source";
 import { getMurpatiSettings, isOfficialSession } from "@/lib/murpati";
 import { isKaffarahCategory } from "@/lib/kaffarah";
 import { formatQadaBreakdown } from "@/lib/ramadan";
@@ -78,9 +84,20 @@ export const maxDuration = 60;
 export default async function SumbanganPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; page?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    q?: string;
+    page?: string;
+    source?: string;
+  }>;
 }) {
-  const { status = "all", q = "", page: pageParam } = await searchParams;
+  const {
+    status = "all",
+    q = "",
+    page: pageParam,
+    source: sourceParam,
+  } = await searchParams;
+  const source = parseSourceGroup(sourceParam);
   const page = Math.max(1, parseInt(pageParam ?? "1", 10) || 1);
   const term = searchTerm(q.trim());
   const supabase = await createClient();
@@ -105,10 +122,45 @@ export default async function SumbanganPage({
   const from = (page - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
-  const [{ data, count }, { data: sumRows }, followUpTemplates] =
-    await Promise.all([listQuery.range(from, to), sumQuery, getFollowUpSettings()]);
+  let rows: Donation[];
+  let total: number;
+  let totalPaidSen: number;
+  let sourceCapped = false;
+  const followUpTemplates = await getFollowUpSettings();
 
-  const rows = (data as Donation[]) ?? [];
+  if (source) {
+    // The traffic source is worked out from several columns, so it is decided
+    // in code by the same function that labels each row, not in SQL. Fetch
+    // what the search box matches, then keep the rows that fit the status tab
+    // and the source.
+    const SOURCE_SCAN_LIMIT = 5000;
+    let scan = supabase
+      .from("donations")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(SOURCE_SCAN_LIMIT);
+    if (searchConds.length) scan = scan.or(searchConds.join(","));
+    const { data: scanned } = await scan;
+    const all = (scanned as Donation[]) ?? [];
+    sourceCapped = all.length >= SOURCE_SCAN_LIMIT;
+    const matched = all.filter((d) => matchesFilter(d, status, source));
+    total = matched.length;
+    rows = matched.slice(from, to + 1);
+    totalPaidSen = all
+      .filter((d) => d.status === "paid" && sourceGroup(d) === source)
+      .reduce((sum, d) => sum + d.amount_sen, 0);
+  } else {
+    const [{ data, count }, { data: sumRows }] = await Promise.all([
+      listQuery.range(from, to),
+      sumQuery,
+    ]);
+    rows = (data as Donation[]) ?? [];
+    total = count ?? 0;
+    totalPaidSen = (sumRows ?? []).reduce(
+      (sum, d) => sum + (d as { amount_sen: number }).amount_sen,
+      0
+    );
+  }
 
   // Other records of the same payers, for the "!" marker. Fetched as one
   // window around the rows on this page (not per row), then matched in memory
@@ -125,18 +177,21 @@ export default async function SumbanganPage({
       .limit(5000);
     pool = (poolRows as PayerRecord[]) ?? [];
   }
-  const total = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const totalPaidSen = (sumRows ?? []).reduce(
-    (s, d) => s + (d as { amount_sen: number }).amount_sen,
-    0
-  );
 
-  function pageHref(target: { status?: string; q?: string; page?: number }) {
+  function pageHref(target: {
+    status?: string;
+    q?: string;
+    page?: number;
+    /** "" clears the source filter; omitted keeps the current one. */
+    source?: string;
+  }) {
     const params = new URLSearchParams();
     const s = target.status ?? status;
     const query = target.q ?? q;
     const p = target.page ?? page;
+    const src = target.source ?? source ?? "";
+    if (src) params.set("source", src);
     if (s !== "all") params.set("status", s);
     if (query) params.set("q", query);
     if (p > 1) params.set("page", String(p));
@@ -161,6 +216,24 @@ export default async function SumbanganPage({
             {formatMYR(totalPaidSen)}
           </p>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-muted-foreground">Sumber:</span>
+        {[{ key: "", label: "Semua sumber" }, ...SOURCE_GROUPS].map((g) => (
+          <Link
+            key={g.key || "all"}
+            href={pageHref({ source: g.key, page: 1 })}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+              (source ?? "") === g.key
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-muted-foreground hover:bg-accent"
+            )}
+          >
+            {g.label}
+          </Link>
+        ))}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -190,6 +263,7 @@ export default async function SumbanganPage({
             {status !== "all" && (
               <input type="hidden" name="status" value={status} />
             )}
+            {source && <input type="hidden" name="source" value={source} />}
             <Input
               type="search"
               name="q"
@@ -205,6 +279,7 @@ export default async function SumbanganPage({
             <a
               href={`/admin/sumbangan/export?${new URLSearchParams({
                 ...(status !== "all" ? { status } : {}),
+                ...(source ? { source } : {}),
                 ...(q ? { q } : {}),
               }).toString()}`}
             >
@@ -493,7 +568,15 @@ export default async function SumbanganPage({
             pageCount={rows.length}
             status={status}
             q={q}
+            source={source ?? ""}
           />
+
+          {sourceCapped && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Penapis sumber hanya menyemak 5,000 rekod terkini, jadi rekod lama
+              mungkin tidak dipaparkan.
+            </p>
+          )}
 
           {totalPages > 1 && (
             <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">

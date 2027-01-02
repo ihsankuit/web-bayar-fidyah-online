@@ -28,6 +28,7 @@ import { reminderMessage } from "@/lib/whatsapp-templates";
 import type { Donation } from "@/lib/database.types";
 import { isApiRecorded } from "@/lib/payment-methods";
 import { donationFilter, searchTerm } from "@/lib/donation-filter";
+import { parseSourceGroup, sourceGroup } from "@/lib/traffic-source";
 import { getFollowUpSettings, stageIndexForCount } from "@/lib/followup";
 import {
   duplicateFlag,
@@ -573,6 +574,22 @@ async function resolveTargets(
       .order("created_at", { ascending: false });
     if (filter.status) query = query.eq("status", filter.status);
     if (filter.or) query = query.or(filter.or);
+
+    // A source filter is decided in code (see lib/traffic-source), so scan the
+    // rows the other filters match and keep the ones in that group.
+    const source = parseSourceGroup(String(formData.get("filter_source") || ""));
+    if (source) {
+      const { data } = await query.limit(5000);
+      const kept = ((data as Donation[]) ?? []).filter(
+        (d) => sourceGroup(d) === source
+      );
+      return {
+        donations: kept.slice(0, cap),
+        matching: true,
+        total: kept.length,
+      };
+    }
+
     const { data, count } = await query.limit(cap);
     return {
       donations: (data as Donation[]) ?? [],

@@ -67,3 +67,73 @@ export function trafficSource(d: SourceInput): string {
   if (d.payment_method !== "chip") return "Manual / API (tiada jejak)";
   return "Direct";
 }
+
+/**
+ * Coarse groups for filtering the donations list. trafficSource() gives the
+ * exact label; this folds it into the handful of questions an admin asks:
+ * "which came from Facebook?", "which from Google ads?", "which found us on
+ * their own?".
+ */
+export type SourceGroup =
+  | "meta"
+  | "google_ads"
+  | "organik"
+  | "whatsapp"
+  | "lain"
+  | "direct"
+  | "manual";
+
+export const SOURCE_GROUPS: { key: SourceGroup; label: string }[] = [
+  { key: "meta", label: "Facebook / Instagram" },
+  { key: "google_ads", label: "Google Ads" },
+  { key: "organik", label: "Carian organik" },
+  { key: "whatsapp", label: "WhatsApp" },
+  { key: "lain", label: "Lain-lain" },
+  { key: "direct", label: "Direct" },
+  { key: "manual", label: "Manual / API" },
+];
+
+export function parseSourceGroup(value: string | null | undefined): SourceGroup | null {
+  return SOURCE_GROUPS.find((g) => g.key === value)?.key ?? null;
+}
+
+/** A utm_source the admin or an ad platform typed, folded into a group. */
+function groupFromUtm(source: string, medium: string | null | undefined): SourceGroup {
+  const s = source.trim().toLowerCase();
+  const m = (medium ?? "").trim().toLowerCase();
+  if (/^(google|googleads|google-ads|google_ads|adwords)$/.test(s)) {
+    return m === "organic" || m === "seo" ? "organik" : "google_ads";
+  }
+  if (/^(facebook|fb|instagram|ig|meta|facebook\.com|instagram\.com|m\.facebook\.com|l\.facebook\.com)$/.test(s)) {
+    return "meta";
+  }
+  if (/(whatsapp|^wa$|chatbot)/.test(s)) return "whatsapp";
+  if (/^(organic|bing|yahoo|duckduckgo|ddg)$/.test(s)) return "organik";
+  return "lain";
+}
+
+export function sourceGroup(
+  d: SourceInput & { utm_medium?: string | null }
+): SourceGroup {
+  if (d.utm_source) return groupFromUtm(d.utm_source, d.utm_medium);
+
+  const google = Boolean(d.gclid || d.gbraid || d.wbraid);
+  const meta = Boolean(d.fbclid || d.fbc);
+  if (google && meta) {
+    const g = d.gclid_at ? Date.parse(d.gclid_at) : 0;
+    const m = d.fbclid_at ? Date.parse(d.fbclid_at) : 0;
+    return m > g ? "meta" : "google_ads";
+  }
+  if (google) return "google_ads";
+  if (meta) return "meta";
+
+  const fromReferrer = sourceFromReferrer(d.referrer);
+  if (fromReferrer) {
+    if (/^(Google \(organik\)|Bing|DuckDuckGo|Yahoo)$/.test(fromReferrer)) return "organik";
+    if (fromReferrer === "Facebook" || fromReferrer === "Instagram") return "meta";
+    if (fromReferrer === "WhatsApp") return "whatsapp";
+    return "lain";
+  }
+  if (d.payment_method !== "chip") return "manual";
+  return "direct";
+}

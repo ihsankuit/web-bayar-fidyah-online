@@ -5,9 +5,10 @@ import { formatQadaBreakdown } from "@/lib/ramadan";
 import { createClient } from "@/lib/supabase/server";
 import { getCategory } from "@/lib/fidyah";
 import { formatDate } from "@/lib/utils";
-import { trafficSource } from "@/lib/traffic-source";
+import { parseSourceGroup, sourceGroup, trafficSource } from "@/lib/traffic-source";
+import { donationFilter } from "@/lib/donation-filter";
 import { fbclidFromFbc } from "@/lib/tracking/facebook";
-import type { Donation, DonationStatus } from "@/lib/database.types";
+import type { Donation } from "@/lib/database.types";
 
 const HEADERS = [
   "Rujukan",
@@ -113,17 +114,17 @@ export async function GET(request: Request) {
     .select("*")
     .order("created_at", { ascending: false });
 
-  if (status && status !== "all") {
-    query = query.eq("status", status as DonationStatus);
-  }
-  if (term) {
-    query = query.or(
-      `payer_name.ilike.%${term}%,payer_email.ilike.%${term}%,reference.ilike.%${term}%`
-    );
-  }
+  // The same filter as the list, so "Eksport CSV" downloads what is on screen
+  // (this also makes the "Perlu Semak" tab export correctly).
+  const filter = donationFilter(status ?? "all", term);
+  if (filter.status) query = query.eq("status", filter.status);
+  if (filter.or) query = query.or(filter.or);
 
   const { data } = await query;
-  const rows = (data as Donation[]) ?? [];
+  const source = parseSourceGroup(params.get("source"));
+  const rows = ((data as Donation[]) ?? []).filter(
+    (d) => !source || sourceGroup(d) === source
+  );
 
   const csv =
     "﻿" + [HEADERS.join(","), ...rows.map(toRow)].join("\r\n");

@@ -78,3 +78,48 @@ describe("trafficSource with both click ids", () => {
     expect(trafficService({ gclid: "g", fbclid: "f" })).toBe("Google Ads");
   });
 });
+
+import { parseSourceGroup, sourceGroup } from "./traffic-source";
+
+describe("sourceGroup", () => {
+  const g = (over: Partial<SourceInput & { utm_medium: string | null }>) =>
+    sourceGroup({ ...base, ...over });
+
+  it("folds utm_source values into groups", () => {
+    expect(g({ utm_source: "facebook" })).toBe("meta");
+    expect(g({ utm_source: "IG" })).toBe("meta");
+    expect(g({ utm_source: "google", utm_medium: "cpc" })).toBe("google_ads");
+    expect(g({ utm_source: "google", utm_medium: "organic" })).toBe("organik");
+    expect(g({ utm_source: "chatbot-wa" })).toBe("whatsapp");
+    expect(g({ utm_source: "newsletter" })).toBe("lain");
+  });
+  it("uses click ids when there is no utm_source", () => {
+    expect(g({ gclid: "x" })).toBe("google_ads");
+    expect(g({ fbclid: "x" })).toBe("meta");
+    expect(
+      g({ gclid: "x", fbclid: "y", gclid_at: "2026-12-01T00:00:00Z", fbclid_at: "2026-12-10T00:00:00Z" })
+    ).toBe("meta");
+  });
+  it("uses the referrer after that", () => {
+    expect(g({ referrer: "https://www.google.com/search" })).toBe("organik");
+    expect(g({ referrer: "https://l.facebook.com/l.php" })).toBe("meta");
+    expect(g({ referrer: "https://wa.me/x" })).toBe("whatsapp");
+    expect(g({ referrer: "https://example.org/" })).toBe("lain");
+  });
+  it("falls back to manual or direct", () => {
+    expect(g({ payment_method: "manual" })).toBe("manual");
+    expect(g({})).toBe("direct");
+  });
+  it("agrees with the label trafficSource shows", () => {
+    expect(trafficService({ gclid: "x" })).toBe("Google Ads");
+    expect(g({ gclid: "x" })).toBe("google_ads");
+  });
+});
+
+describe("parseSourceGroup", () => {
+  it("accepts only known groups", () => {
+    expect(parseSourceGroup("meta")).toBe("meta");
+    expect(parseSourceGroup("nope")).toBeNull();
+    expect(parseSourceGroup(undefined)).toBeNull();
+  });
+});
