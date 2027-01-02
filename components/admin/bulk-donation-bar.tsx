@@ -87,6 +87,7 @@ export function BulkDonationBar({
   pageCount,
   status,
   q,
+  source,
 }: {
   officialWhatsapp: boolean;
   /** Every record the current filter matches, across all pages. */
@@ -96,6 +97,8 @@ export function BulkDonationBar({
   /** The list's filter, so a bulk action can re-run it on the server. */
   status: string;
   q: string;
+  /** Traffic-source group filter, or "" for none. */
+  source: string;
 }) {
   const [count, setCount] = useState(0);
   const [allMatching, setAllMatching] = useState(false);
@@ -165,6 +168,7 @@ export function BulkDonationBar({
           <input type="hidden" name="all_matching" value="1" />
           <input type="hidden" name="filter_status" value={status} />
           <input type="hidden" name="filter_q" value={q} />
+          <input type="hidden" name="filter_source" value={source} />
         </>
       )}
       <span className="text-sm font-semibold">

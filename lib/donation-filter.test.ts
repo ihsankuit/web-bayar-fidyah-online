@@ -35,3 +35,37 @@ describe("donationFilter", () => {
     );
   });
 });
+
+import { matchesFilter } from "./donation-filter";
+import type { Donation } from "./database.types";
+
+const row = (o: Partial<Donation>): Donation =>
+  ({
+    status: "paid",
+    payment_method: "chip",
+    proof_of_payment_path: null,
+    utm_source: null,
+    utm_medium: null,
+    gclid: null,
+    gbraid: null,
+    wbraid: null,
+    fbclid: null,
+    fbc: null,
+    referrer: null,
+    ...o,
+  }) as Donation;
+
+describe("matchesFilter", () => {
+  it("combines status and source", () => {
+    const ads = row({ gclid: "x" });
+    expect(matchesFilter(ads, "paid", "google_ads")).toBe(true);
+    expect(matchesFilter(ads, "failed", "google_ads")).toBe(false);
+    expect(matchesFilter(ads, "paid", "meta")).toBe(false);
+    expect(matchesFilter(ads, "all", null)).toBe(true);
+  });
+  it("review means waiting on a bank statement check", () => {
+    const pending = row({ status: "pending", payment_method: "qr" });
+    expect(matchesFilter(pending, "review", null)).toBe(true);
+    expect(matchesFilter(row({ status: "pending" }), "review", null)).toBe(false);
+  });
+});
